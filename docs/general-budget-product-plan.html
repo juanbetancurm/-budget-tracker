@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>General Budget App — Product Brief & Build Plan</title>
+  <style>
+    :root {
+      --ink: #172a2e;
+      --muted: #66777a;
+      --line: #dce5e2;
+      --paper: #f5f7f4;
+      --surface: #fff;
+      --green: #18765e;
+      --green-soft: #e6f2ec;
+      --amber: #a96124;
+      --amber-soft: #fff2df;
+      --red: #a93e42;
+      --red-soft: #ffeded;
+      --radius: 18px;
+      --shadow: 0 18px 50px rgba(28, 52, 48, .07);
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --heading: Manrope, Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.62 var(--font); }
+    a { color: inherit; }
+    .topbar { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 12px max(24px, calc((100vw - 1240px)/2)); background: rgba(255,255,255,.94); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
+    .brand { display: flex; align-items: center; gap: 11px; color: #163d37; text-decoration: none; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+    .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: white; background: #18765e; font: 800 15px var(--heading); }
+    .topbar nav { display: flex; gap: 20px; overflow: auto; white-space: nowrap; scrollbar-width: none; }
+    .topbar nav a { color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+    .topbar nav a:hover, .topbar nav a:focus-visible { color: var(--green); }
+    main { width: min(1240px, calc(100% - 40px)); margin: 0 auto 80px; }
+    .hero { position: relative; overflow: hidden; margin: 34px 0 28px; padding: clamp(30px, 6vw, 70px); border-radius: 30px; background: #173d38; color: white; box-shadow: 0 24px 60px rgba(23,61,56,.16); }
+    .hero:after { content: ""; position: absolute; width: 390px; height: 390px; right: -120px; top: -190px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; box-shadow: 0 0 0 32px rgba(255,255,255,.035), 0 0 0 70px rgba(255,255,255,.025); }
+    .eyebrow { margin: 0 0 10px; color: #a7d5bd; text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 800; }
+    h1, h2, h3, h4 { font-family: var(--heading); line-height: 1.18; letter-spacing: -.035em; }
+    h1 { position: relative; z-index: 1; max-width: 850px; margin: 0; font-size: clamp(36px, 6vw, 66px); }
+    .hero .intro { position: relative; z-index: 1; max-width: 760px; color: #d6e6df; font-size: clamp(16px, 2vw, 20px); }
+    .hero .stamp { position: relative; z-index: 1; display: inline-flex; gap: 8px; align-items: center; margin-top: 14px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 99px; color: #e7f3eb; background: rgba(255,255,255,.08); font-size: 12px; }
+    .hero-actions { position: relative; z-index: 1; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+    .hero-actions a { padding: 10px 15px; border-radius: 10px; text-decoration: none; font-size: 13px; font-weight: 800; }
+    .hero-actions a:first-child { color: #143b35; background: #d9f0df; }
+    .hero-actions a:last-child { color: white; border: 1px solid rgba(255,255,255,.25); }
+    section.plan-section { margin: 30px 0; padding: clamp(22px, 3.5vw, 40px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .section-heading h2 { margin: 0; font-size: clamp(25px, 3vw, 34px); }
+    .section-heading p { max-width: 570px; margin: 8px 0 0; color: var(--muted); }
+    .section-no { color: #a4b2ad; font: 800 13px var(--font); letter-spacing: .12em; white-space: nowrap; }
+    h3 { margin: 24px 0 10px; font-size: 21px; }
+    h4 { margin: 16px 0 7px; font-size: 16px; }
+    p { margin: 8px 0 13px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .lead { max-width: 930px; font-size: 18px; color: #385257; }
+    .grid { display: grid; gap: 14px; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .tile { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfb; }
+    .tile h3, .tile h4 { margin-top: 0; }
+    .tile p:last-child { margin-bottom: 0; }
+    .callout { margin: 18px 0; padding: 16px 18px; border-left: 4px solid var(--green); border-radius: 10px; background: var(--green-soft); color: #284b41; }
+    .callout.amber { border-color: #cf8b34; background: var(--amber-soft); color: #704317; }
+    .callout.red { border-color: var(--red); background: var(--red-soft); color: #702c30; }
+    .tag { display: inline-flex; padding: 4px 9px; border-radius: 99px; color: #24634f; background: var(--green-soft); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+    ul, ol { padding-left: 21px; }
+    li { margin: 5px 0; }
+    .flow { counter-reset: step; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+    .flow-step { position: relative; min-height: 170px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fcfdfc; }
+    .flow-step:before { counter-increment: step; content: "0" counter(step); display: grid; place-items: center; width: 31px; height: 31px; margin-bottom: 12px; border-radius: 10px; color: white; background: #247a62; font-size: 12px; font-weight: 800; }
+    .flow-step h3 { margin: 0 0 8px; font-size: 17px; }
+    .flow-step p { color: var(--muted); font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: #37534e; background: #f2f7f3; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    tr:last-child td { border-bottom: 0; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+    .swatch-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 14px 0; }
+    .swatch { display: inline-grid; place-items: center; min-width: 92px; height: 36px; padding: 0 8px; border: 1px solid rgba(20,30,30,.13); border-radius: 8px; color: #172a2e; background: var(--sw); font: 700 10px ui-monospace, monospace; }
+    .palette-card { position: relative; overflow: hidden; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+    .palette-card h3 { margin: 0; }
+    .palette-card .palette-caption { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+    .table-wrap table { min-width: 680px; }
+    .mockup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); align-items: start; gap: 24px; margin-top: 20px; }
+    .mockup-card { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #f9fbf9; }
+    .mockup-card h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: -.01em; }
+    .mockup-card > p { min-height: 40px; margin: 0 0 13px; color: var(--muted); font-size: 12px; }
+    .device-stage { width: 273px; height: 591px; margin: 0 auto; padding: 8px; overflow: hidden; border: 1px solid #c6d0cc; border-radius: 30px; background: #172529; box-shadow: 0 16px 30px rgba(24,45,42,.16); }
+    .device-screen { width: 390px; height: 844px; overflow: hidden; transform: scale(.66); transform-origin: top left; border-radius: 25px; background: var(--screen-bg); color: var(--text); font: 15px/1.35 var(--font); }
+    .device-screen * { box-sizing: border-box; }
+    .mock-app { --primary:#18765e; --accent:#7ac2a1; --screen-bg:#f4f7f4; --surface:#fff; --text:#19302f; --soft:#e8f3ec; --sub:#71817c; --stroke:#e1e9e4; --available:#14694e; width:100%; height:100%; padding: 0 20px 18px; background: var(--screen-bg); }
+    .mock-app.theme-rose { --primary:#713651; --accent:#d77b84; --screen-bg:#f8f2f4; --soft:#f5e5eb; --available:#26725c; }
+    .mock-app.theme-ocean { --primary:#25495b; --accent:#c6874d; --screen-bg:#f2f6f5; --soft:#e5efed; --available:#17705a; }
+    .mock-app.theme-spectrum { --primary:#59439b; --accent:#4ea796; --screen-bg:#f5f3fb; --soft:#ece8f9; --available:#14745c; }
+    .mock-header { height: 62px; display:flex; align-items:center; justify-content:space-between; margin: 0 -20px 13px; padding: 0 20px; background:var(--surface); border-bottom:1px solid var(--stroke); }
+    .mock-brand { display:flex; gap:9px; align-items:center; color:var(--primary); font:800 17px var(--heading); }
+    .mock-logo { display:grid; place-items:center; width:30px;height:30px;border-radius:10px;color:#fff;background:var(--primary);font-size:14px; }
+    .mock-action { border:0; border-radius:9px; padding:8px 10px; color:var(--primary); background:var(--soft); font-size:11px; font-weight:800; }
+    .mock-select { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:11px 12px; border:1px solid var(--stroke); border-radius:11px; background:var(--surface); color:var(--text); font-size:12px; font-weight:700; }
+    .mock-label { display:block; margin-bottom:7px; color:var(--sub); font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+    .mock-balance { margin-bottom:11px; padding:17px; border-radius:16px; color:#fff; background:var(--primary); }
+    .mock-balance .mock-label { color:rgba(255,255,255,.78); }
+    .mock-balance strong { display:block; font:800 31px/1.1 var(--heading); letter-spacing:-.04em; }
+    .mock-balance small { display:block; margin-top:8px; color:rgba(255,255,255,.78); font-size:11px; }
+    .mock-meter { height:7px; margin-top:13px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.23); }
+    .mock-meter i { display:block; width:29%; height:100%; border-radius:inherit; background:var(--accent); }
+    .mock-two { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:12px; }
+    .mock-stat { padding:11px 12px; border:1px solid var(--stroke); border-radius:12px; background:var(--surface); }
+    .mock-stat small { display:block; color:var(--sub); font-size:10px; }
+    .mock-stat strong { display:block; margin-top:3px; color:var(--text); font-size:15px; }
+    .mock-panel { margin-bottom:12px; padding:14px; border:1px solid var(--stroke); border-radius:14px; background:var(--surface); }
+    .mock-panel h4 { margin:0 0 11px; font:800 16px var(--heading); }
+    .mock-field { margin:8px 0; padding:10px 11px; border:1px solid var(--stroke); border-radius:9px; color:#8a9892; background:#fff; font-size:11px; }
+    .mock-field.amount { color:var(--text); font:800 21px var(--heading); }
+    .mock-button { width:100%; margin-top:5px; padding:12px; border:0; border-radius:10px; color:white; background:var(--primary); font-size:12px; font-weight:800; }
+    .mock-row { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-top:1px solid var(--stroke); font-size:11px; }
+    .mock-row small { display:block; color:var(--sub); }
+    .mock-row b { white-space:nowrap; }
+    .mock-choice { display:flex; align-items:center; gap:10px; margin:8px 0; padding:11px; border:1px solid var(--stroke); border-radius:11px; background:var(--surface); font-size:12px; font-weight:700; }
+    .mock-choice .emoji { display:grid; place-items:center; width:32px;height:32px;border-radius:10px;background:var(--soft); }
+    .mock-choice small { display:block; color:var(--sub); font-size:10px; font-weight:500; }
+    .mock-progress { display:flex; gap:6px; margin:9px 0 15px; }
+    .mock-progress i { height:4px; flex:1; border-radius:99px; background:var(--stroke); }
+    .mock-progress i:first-child, .mock-progress i:nth-child(2) { background:var(--primary); }
+    .mock-nav { display:flex; justify-content:space-around; margin:0 -20px; padding:11px 0; border-top:1px solid var(--stroke); color:var(--sub); background:var(--surface); font-size:10px; }
+    .mock-nav b { color:var(--primary); }
+    .phase-list { counter-reset: phase; display:grid; gap:12px; }
+    .phase { display:grid; grid-template-columns: 52px 1fr 140px; gap:16px; align-items:start; padding:18px; border:1px solid var(--line); border-radius:14px; }
+    .phase:before { counter-increment:phase; content:"0" counter(phase); display:grid; place-items:center; width:42px;height:42px;border-radius:13px;background:#e4f1e9;color:#20674f;font-weight:900; }
+    .phase h3 { margin:0 0 6px; font-size:17px; }
+    .phase p { margin:0; color:var(--muted); font-size:13px; }
+    .phase .deliver { color:#31564a; font-size:12px; font-weight:700; }
+    .checklist { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px 24px; padding:0; list-style:none; }
+    .checklist li { position:relative; margin:0; padding-left:26px; }
+    .checklist li:before { content:"✓"; position:absolute; left:0; top:1px; display:grid; place-items:center; width:18px;height:18px;border-radius:50%;background:#e2f2e8;color:#16704f;font-size:12px;font-weight:900; }
+    .footer { padding:26px 12px; color:var(--muted); text-align:center; font-size:12px; }
+    @media (max-width: 900px) {
+      .topbar { align-items:flex-start; flex-direction:column; gap:8px; padding:10px 18px; }
+      .topbar nav { width:100%; gap:17px; }
+      .grid.four { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .flow { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .phase { grid-template-columns:45px 1fr; }
+      .phase .deliver { grid-column:2; }
+    }
+    @media (max-width: 620px) {
+      main { width:calc(100% - 22px); }
+      .hero { margin-top:16px; padding:26px 22px; border-radius:21px; }
+      section.plan-section { margin:16px 0; padding:20px 16px; }
+      .section-heading { align-items:flex-start; flex-direction:column; gap:5px; }
+      .grid.two, .grid.three, .grid.four, .flow { grid-template-columns:1fr; }
+      .flow-step { min-height:0; }
+      .checklist { grid-template-columns:1fr; }
+      .phase { grid-template-columns:38px 1fr; gap:11px; padding:14px; }
+      .phase:before { width:34px;height:34px; }
+      .phase .deliver { grid-column:2; }
+      .mockup-grid { grid-template-columns:1fr; }
+      .mockup-card { max-width:340px; width:100%; margin:auto; }
+      .table-wrap table { min-width:640px; }
+    }
+    @media print {
+      body { background:#fff; font-size:11pt; }
+      .topbar { position:static; display:block; padding:0 0 12px; }
+      .topbar nav, .hero-actions { display:none; }
+      main { width:100%; margin:0; }
+      .hero, section.plan-section { box-shadow:none; break-inside:avoid; }
+      .mockup-grid { grid-template-columns:repeat(2,1fr); }
+      .phase, .tile, .palette-card { break-inside:avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top"><span class="brand-mark">B</span><span>General Budget App · Product plan</span></a>
+    <nav aria-label="Document sections">
+      <a href="#product">Product</a><a href="#journeys">Journeys</a><a href="#design">Design</a>
+      <a href="#mockups">Mockups</a><a href="#architecture">Architecture</a><a href="#roadmap">Build plan</a><a href="#acceptance">Done</a>
+    </nav>
+  </header>
+  <main id="top">
+    <header class="hero">
+      <p class="eyebrow">Product brief · UX direction · implementation roadmap</p>
+      <h1>A simple home for every personal budget.</h1>
+      <p class="intro">Evolve the current travel-expense tracker into a reusable, private budget app. A person signs in, opens a previous budget or creates a new one for a trip, emergency, savings period, or another purpose, then records spending and sees what remains.</p>
+      <span class="stamp">Planning artifact · English specification · Spanish interface examples · 16 December 2026</span>
+      <div class="hero-actions"><a href="#mockups">View mobile mockups</a><a href="#roadmap">Go to build sequence</a></div>
+    </header>
+
+    <section id="product" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">01 · Product definition</p><h2>Keep the familiar workflow; generalize the budget.</h2><p>FastBudgetApp already has a concise expense form, a collapsible searchable history, a summary, charts, Flask, SQLite, and Docker persistence. The general version keeps those proven parts while adding accounts and multiple independent budgets.</p></div><span class="section-no">BRIEF</span></div>
+      <p class="lead"><strong>Product promise:</strong> “In a few seconds, know which budget you are using, record an expense, and understand how much of that budget is still available.”</p>
+      <div class="grid three">
+        <article class="tile"><h3>One account</h3><p>A signed-in person owns their budgets. Each budget and its records stay private to that account.</p></article>
+        <article class="tile"><h3>Many envelopes</h3><p>Keep a set of separate, named budgets for different purposes and time periods. Switch between them without mixing balances.</p></article>
+        <article class="tile"><h3>One clear truth</h3><p>The server calculates all totals in integer minor units. The browser formats and displays results; it does not create a second financial source of truth.</p></article>
+      </div>
+      <div class="callout"><strong>Product model:</strong> A budget is a fixed pool of money available for a defined purpose and date range. In the first general release, expenses reduce that pool. Deposits, recurring transactions, bank sync, shared household budgets, and currency conversion are later decisions.</div>
+      <h3>What this app is</h3>
+      <p>A lightweight personal budget workspace for short, focused plans: a trip, emergency reserve, savings period, purchase, course, home project, or custom reason. A person can create several budgets over time, revisit completed ones, and keep each expense attached to the correct budget.</p>
+      <h3>What is outside the first release</h3>
+      <p>Bank connections, income/deposit tracking, shared budgets, recurring bills, receipt scanning, debt accounting, investment advice, multi-currency conversions, exports, and complex forecasting. Keep the first version centered on an initial available amount, a date period, expense recording, and a clear remainder.</p>
+      <div class="callout amber"><strong>Savings-period rule to confirm:</strong> In this plan, “savings period” means money set aside now that the user intends to protect from spending. The first release records withdrawals as expenses; it does not add contributions or calculate a savings goal. If “saving” should grow through deposits, add income/contribution transactions as a distinct product feature before implementation.</div>
+    </section>
+
+    <section id="journeys" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">02 · Core experience</p><h2>Three short paths through the product.</h2><p>The active budget remains the home screen. Budget selection and creation happen before it, not in a complicated dashboard.</p></div><span class="section-no">USER FLOW</span></div>
+      <div class="flow">
+        <article class="flow-step"><h3>Sign in</h3><p>Enter email or username and password. Use a private session, visible Spanish errors, rate limiting, and a clear sign-out control.</p></article>
+        <article class="flow-step"><h3>Choose a budget</h3><p>See active and recent budgets with purpose, period, and current available balance. Tap one to continue, or choose “Crear presupuesto”.</p></article>
+        <article class="flow-step"><h3>Create when needed</h3><p>Select a purpose, enter the available amount and dates, review, and create. “Otro motivo” reveals a short custom-purpose field.</p></article>
+        <article class="flow-step"><h3>Record and understand</h3><p>Use the selected budget’s compact expense form. The balance updates immediately; summary charts answer where and when money went.</p></article>
+      </div>
+      <h3>Budget selector</h3>
+      <ul>
+        <li>Show the currently selected budget first and make the active selection unmistakable.</li>
+        <li>List active budgets before completed or archived budgets. Each row shows name, purpose, date range, remaining amount, and a compact progress indicator.</li>
+        <li>Provide “Nuevo presupuesto” and “Ver anteriores”. Do not silently open the last budget if the account has several; show the selection view after login.</li>
+        <li>Switching budgets updates the expense list, categories, totals, dates, and charts as one atomic page state.</li>
+        <li>Warn before leaving an unsaved edit. Saved expenses persist immediately, so a tab switch does not discard them.</li>
+      </ul>
+      <h3>New budget setup · three steps</h3>
+      <div class="grid three">
+        <article class="tile"><span class="tag">STEP 1 · PURPOSE</span><h4>Choose what this money is for</h4><p>Cards: Viaje, Emergencia, Ahorro, Hogar, Compra, Educación, Evento, Otro motivo. When “Otro motivo” is selected, require a short custom label (3–50 characters). Store a stable reason code plus optional user label, rather than deriving behavior from display text.</p></article>
+        <article class="tile"><span class="tag">STEP 2 · MONEY & TIME</span><h4>Set the envelope</h4><p>Optional budget name; amount available now; currency (COP for the first deployment); start date and end date. Default start date to today in the account’s timezone and offer a sensible suggested period based on purpose, but never silently accept dates the user did not review.</p></article>
+        <article class="tile"><span class="tag">STEP 3 · REVIEW</span><h4>Confirm before creating</h4><p>Repeat purpose, amount, period, timezone, and currency in one review card. Explain that this is the starting pool and spending is deducted from it. Create only after an explicit confirmation.</p></article>
+      </div>
+      <h3>Validation and lifecycle rules</h3>
+      <ul>
+        <li>Amount must be a positive integer in the selected currency’s smallest unit; reject decimals for COP. Set a defensible maximum and show the limit in Spanish.</li>
+        <li>End date must be on or after start date. Store dates as ISO <code>YYYY-MM-DD</code>; store the timezone separately.</li>
+        <li>Budgets may overlap in dates because each is a separate envelope. Never merge expenses just because periods overlap.</li>
+        <li>Allow editing a budget’s name, reason label, amount, and period from a small settings panel. Explain that changing the starting amount recalculates available money while preserving expenses.</li>
+        <li>Lifecycle values: <code>active</code>, <code>completed</code>, and <code>archived</code>. A period ending does not delete data. Archiving hides a budget from the default active list but keeps it readable.</li>
+        <li>Deleting a budget with expenses is blocked in the first release. Offer archive instead. Destructive permanent removal requires a separately designed export/confirmation strategy.</li>
+      </ul>
+    </section>
+
+    <section class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">03 · Active budget workspace</p><h2>Preserve the app’s two-view structure.</h2><p>After budget selection, avoid adding more top-level destinations. Use a compact budget switcher and two primary views: activity and summary.</p></div><span class="section-no">SHELL</span></div>
+      <div class="grid two">
+        <article class="tile"><h3>View A · Movimientos</h3><ol><li>Header with product identity, budget switcher, “Movimientos”, “Resumen”, settings, and sign out.</li><li>Prominent “Dinero disponible” balance, with starting amount and total spent as secondary indicators.</li><li>Compact expense form: date, optional description, category, amount, and “Guardar gasto”.</li><li>Expandable “Mis movimientos” history with count, all/date filter, sort order, edit, and confirmed delete.</li><li>Daily total badge or subtotal for the selected date. Filtering the list never changes the whole-budget KPIs.</li></ol></article>
+        <article class="tile"><h3>View B · Resumen</h3><ol><li>Available balance, spent amount, percentage used, and recommended amount per remaining day.</li><li>Progress meter with a clear overspend state and exact values.</li><li>Horizontal spending by category with amount and share.</li><li>Daily spending chart in chronological order, with the original daily allowance as a reference line.</li><li>Highest-spending category and budget period at a glance.</li></ol></article>
+      </div>
+      <div class="callout"><strong>Labels must follow context:</strong> Replace travel-specific text with the budget’s name and purpose. Use generic labels such as “Presupuesto”, “Disponible”, “Gastado”, “Movimientos”, and “Resumen”. Purpose-specific copy may say “Tu viaje” or “Fondo de emergencia”, but the shared shell must not assume every budget is travel.</div>
+    </section>
+
+    <section id="design" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">04 · Visual system</p><h2>Quiet, confident, personal.</h2><p>A restrained finance interface with strong number hierarchy, readable surfaces, and one optional accent theme per account.</p></div><span class="section-no">STYLE</span></div>
+      <h3>Palette presets</h3>
+      <p>These three requested palettes are optional visual presets named for their design direction. They are available to every account. The app should not ask for gender, infer it, or assign a palette based on a person’s identity. Users may change presets at any time; semantics and contrast remain consistent across all of them.</p>
+      <div class="grid three">
+        <article class="palette-card"><h3>Feminine-inspired · Berry & clay</h3><p class="palette-caption">Warm, composed, and not overly pastel.</p><div class="swatch-row"><span class="swatch" style="--sw:#713651;color:#fff">Primary #713651</span><span class="swatch" style="--sw:#D77B84">Accent #D77B84</span><span class="swatch" style="--sw:#F8F2F4">Canvas #F8F2F4</span><span class="swatch" style="--sw:#25212A;color:#fff">Ink #25212A</span></div></article>
+        <article class="palette-card"><h3>Masculine-inspired · Petroleum & copper</h3><p class="palette-caption">Grounded blue-green with a warm signal accent.</p><div class="swatch-row"><span class="swatch" style="--sw:#25495B;color:#fff">Primary #25495B</span><span class="swatch" style="--sw:#C6874D">Accent #C6874D</span><span class="swatch" style="--sw:#F2F6F5">Canvas #F2F6F5</span><span class="swatch" style="--sw:#172B35;color:#fff">Ink #172B35</span></div></article>
+        <article class="palette-card"><h3>Non-binary-inspired · Violet & jade</h3><p class="palette-caption">Distinct, balanced, and vivid in small touches.</p><div class="swatch-row"><span class="swatch" style="--sw:#59439B;color:#fff">Primary #59439B</span><span class="swatch" style="--sw:#4EA796">Accent #4EA796</span><span class="swatch" style="--sw:#F5F3FB">Canvas #F5F3FB</span><span class="swatch" style="--sw:#28243A;color:#fff">Ink #28243A</span></div></article>
+      </div>
+      <h4>Semantic colors are shared</h4>
+      <p>Positive available balance uses a stable deep green; overspending uses accessible red plus an explicit label and minus sign; upcoming/neutral notices use amber; disabled states use neutral grey. Theme accents must never change the meaning of those signals. Use text and icons as well as color.</p>
+      <div class="table-wrap"><table><thead><tr><th>Token group</th><th>Use</th><th>Rule</th></tr></thead><tbody>
+        <tr><td>Primary</td><td>Main action, selected navigation, chart identity</td><td>One theme value; white text meets WCAG AA contrast.</td></tr>
+        <tr><td>Accent</td><td>Small highlights, progress fill, selected-purpose icon</td><td>Never use pale accent for body text.</td></tr>
+        <tr><td>Canvas / surface</td><td>App background and cards</td><td>Keep surfaces mostly neutral; use borders to separate panels.</td></tr>
+        <tr><td>Available / spent / warning</td><td>Balance and financial states</td><td>Shared semantic tokens; pair color with labels and amounts.</td></tr>
+        <tr><td>Focus / interaction</td><td>Keyboard focus, pressed and selected states</td><td>Visible outline; no focus removal. Motion respects reduced-motion.</td></tr>
+      </tbody></table></div>
+      <h3>Typography and number treatment</h3>
+      <ul><li><strong>Headings:</strong> Manrope, bundled as local WOFF2 when its license and asset packaging are confirmed; fallback to Inter and system sans-serif.</li><li><strong>Interface/body:</strong> Inter (local WOFF2) or system UI fallback. No remote font request at runtime.</li><li><strong>Money:</strong> 700–800 weight, tabular numerals (<code>font-variant-numeric: tabular-nums</code>), no wrapping on the key balance.</li><li><strong>Hierarchy:</strong> 11–12px uppercase eyebrow sparingly; 13–14px field labels and metadata; 16px primary text; 24–34px balance depending on viewport.</li><li><strong>Spanish formatting:</strong> <code>$5.000.000</code>, <code>07/11/2026</code>, and plain-language signs for negative balances.</li></ul>
+      <h3>Touch and motion</h3>
+      <p>Keep primary controls at least 44×44 CSS px, date inputs easy to open, and save feedback visible without a modal. Use 120–180ms transitions for expand/collapse and hover; disable nonessential motion when <code>prefers-reduced-motion: reduce</code> is active.</p>
+    </section>
+
+    <section id="mockups" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">05 · Mobile mockups</p><h2>Designed at 390 × 844 CSS pixels.</h2><p>These self-contained CSS previews illustrate the selection flow, a new-budget step, and the same active-budget screen in each palette. The interface labels are Spanish, matching the existing application.</p></div><span class="section-no">390 × 844</span></div>
+      <p class="muted small">The screens below are scaled to fit this planning page; each mock phone’s internal design canvas is 390 × 844 CSS px. The active-budget screen prioritizes amount available, quick expense entry, and the latest movements.</p>
+      <div class="mockup-grid">
+        <article class="mockup-card"><h3>1 · Select a budget</h3><p>Existing envelopes are shown with their balance and period. “Crear presupuesto” stays visible.</p><div class="device-stage"><div class="device-screen"><div class="mock-app theme-ocean">
+          <div class="mock-header"><div class="mock-brand"><span class="mock-logo">B</span>Mi presupuesto</div><button class="mock-action">Perfil</button></div>
+          <span class="mock-label">Hola, María</span><h2 style="margin:0 0 4px;font:800 25px var(--heading)">Tus presupuestos</h2><p style="margin:0 0 15px;color:var(--sub);font-size:12px">Elige dónde quieres continuar.</p>
+          <div class="mock-choice"><span class="emoji">✈</span><span>Viaje a Cartagena<small>07 nov – 16 nov · Disponible $4.983.000</small></span></div>
+          <div class="mock-choice" style="border-color:var(--primary)"><span class="emoji">＋</span><span>Fondo de emergencia<small>Activo · Disponible $2.450.000</small></span></div>
+          <div class="mock-choice"><span class="emoji">◎</span><span>Ahorro personal<small>01 dic – 31 mar · Disponible $820.000</small></span></div>
+          <button class="mock-button" style="margin-top:14px">＋ Crear presupuesto</button>
+          <p style="margin:15px 3px;color:var(--sub);font-size:10px">También puedes consultar presupuestos anteriores.</p>
+        </div></div></div></article>
+        <article class="mockup-card"><h3>2 · Create a budget</h3><p>Step 1 shows all common purposes and accepts a custom reason.</p><div class="device-stage"><div class="device-screen"><div class="mock-app theme-spectrum">
+          <div class="mock-header"><div class="mock-brand"><span class="mock-logo">B</span>Nuevo presupuesto</div><button class="mock-action">Salir</button></div>
+          <span class="mock-label">PASO 1 DE 3</span><h2 style="margin:0;font:800 25px var(--heading)">¿Para qué es?</h2><p style="margin:7px 0;color:var(--sub);font-size:12px">Elige el motivo. Podrás cambiarlo después.</p><div class="mock-progress"><i></i><i></i><i></i></div>
+          <div class="mock-choice"><span class="emoji">✈</span><span>Viaje<small>Vacaciones o desplazamiento</small></span></div>
+          <div class="mock-choice" style="border-color:var(--primary)"><span class="emoji">♡</span><span>Emergencia<small>Reserva para imprevistos</small></span></div>
+          <div class="mock-choice"><span class="emoji">◎</span><span>Ahorro<small>Dinero que quieres cuidar</small></span></div>
+          <div class="mock-choice"><span class="emoji">⌂</span><span>Hogar · Compra · Educación</span></div>
+          <div class="mock-choice"><span class="emoji">⋯</span><span>Otro motivo<small>Escribir un nombre personalizado</small></span></div>
+          <button class="mock-button" style="margin-top:15px">Continuar</button>
+          <p style="color:var(--sub);font-size:10px;text-align:center">Siguiente: dinero disponible y fechas</p>
+        </div></div></div></article>
+        <article class="mockup-card"><h3>3 · Active budget · Berry & clay</h3><p>Feminine-inspired preset; all presets are optional and available to anyone.</p><div class="device-stage"><div class="device-screen"><div class="mock-app theme-rose">
+          <div class="mock-header"><div class="mock-brand"><span class="mock-logo">B</span>Mi presupuesto</div><button class="mock-action">•••</button></div>
+          <div class="mock-select"><span>Fondo de emergencia　⌄</span><b style="color:var(--primary)">Cambiar</b></div>
+          <div class="mock-balance"><span class="mock-label">DINERO DISPONIBLE</span><strong>$2.450.000</strong><small>De $3.000.000 · 18% utilizado</small><div class="mock-meter"><i></i></div></div>
+          <div class="mock-two"><div class="mock-stat"><small>Total gastado</small><strong>$550.000</strong></div><div class="mock-stat"><small>Restan</small><strong>12 días</strong></div></div>
+          <div class="mock-panel"><h4>Agregar movimiento</h4><div class="mock-field">Fecha　 16/12/2026</div><div class="mock-field">Descripción　 Opcional</div><div class="mock-field">Categoría　 Salud ⌄</div><div class="mock-field amount">$ 125.000</div><button class="mock-button">Guardar gasto</button></div>
+          <div class="mock-panel"><h4>Últimos movimientos <span style="float:right;color:var(--primary);font-size:10px">Ver todos</span></h4><div class="mock-row"><span>Medicamentos<small>Hoy · Salud</small></span><b>$85.000</b></div><div class="mock-row"><span>Consulta<small>12 dic · Salud</small></span><b>$120.000</b></div></div>
+          <div class="mock-nav"><b>Movimientos</b><span>Resumen</span><span>Presupuestos</span></div>
+        </div></div></div></article>
+        <article class="mockup-card"><h3>4 · Active budget · Petroleum & copper</h3><p>Masculine-inspired preset using the same layout and stable financial meaning.</p><div class="device-stage"><div class="device-screen"><div class="mock-app theme-ocean">
+          <div class="mock-header"><div class="mock-brand"><span class="mock-logo">B</span>Mi presupuesto</div><button class="mock-action">•••</button></div>
+          <div class="mock-select"><span>Fondo de emergencia　⌄</span><b style="color:var(--primary)">Cambiar</b></div>
+          <div class="mock-balance"><span class="mock-label">DINERO DISPONIBLE</span><strong>$2.450.000</strong><small>De $3.000.000 · 18% utilizado</small><div class="mock-meter"><i></i></div></div>
+          <div class="mock-two"><div class="mock-stat"><small>Total gastado</small><strong>$550.000</strong></div><div class="mock-stat"><small>Restan</small><strong>12 días</strong></div></div>
+          <div class="mock-panel"><h4>Agregar movimiento</h4><div class="mock-field">Fecha　 16/12/2026</div><div class="mock-field">Descripción　 Opcional</div><div class="mock-field">Categoría　 Salud ⌄</div><div class="mock-field amount">$ 125.000</div><button class="mock-button">Guardar gasto</button></div>
+          <div class="mock-panel"><h4>Últimos movimientos <span style="float:right;color:var(--primary);font-size:10px">Ver todos</span></h4><div class="mock-row"><span>Medicamentos<small>Hoy · Salud</small></span><b>$85.000</b></div><div class="mock-row"><span>Consulta<small>12 dic · Salud</small></span><b>$120.000</b></div></div>
+          <div class="mock-nav"><b>Movimientos</b><span>Resumen</span><span>Presupuestos</span></div>
+        </div></div></div></article>
+        <article class="mockup-card"><h3>5 · Active budget · Violet & jade</h3><p>Non-binary-inspired preset; no identity field is required to use it.</p><div class="device-stage"><div class="device-screen"><div class="mock-app theme-spectrum">
+          <div class="mock-header"><div class="mock-brand"><span class="mock-logo">B</span>Mi presupuesto</div><button class="mock-action">•••</button></div>
+          <div class="mock-select"><span>Fondo de emergencia　⌄</span><b style="color:var(--primary)">Cambiar</b></div>
+          <div class="mock-balance"><span class="mock-label">DINERO DISPONIBLE</span><strong>$2.450.000</strong><small>De $3.000.000 · 18% utilizado</small><div class="mock-meter"><i></i></div></div>
+          <div class="mock-two"><div class="mock-stat"><small>Total gastado</small><strong>$550.000</strong></div><div class="mock-stat"><small>Restan</small><strong>12 días</strong></div></div>
+          <div class="mock-panel"><h4>Agregar movimiento</h4><div class="mock-field">Fecha　 16/12/2026</div><div class="mock-field">Descripción　 Opcional</div><div class="mock-field">Categoría　 Salud ⌄</div><div class="mock-field amount">$ 125.000</div><button class="mock-button">Guardar gasto</button></div>
+          <div class="mock-panel"><h4>Últimos movimientos <span style="float:right;color:var(--primary);font-size:10px">Ver todos</span></h4><div class="mock-row"><span>Medicamentos<small>Hoy · Salud</small></span><b>$85.000</b></div><div class="mock-row"><span>Consulta<small>12 dic · Salud</small></span><b>$120.000</b></div></div>
+          <div class="mock-nav"><b>Movimientos</b><span>Resumen</span><span>Presupuestos</span></div>
+        </div></div></div></article>
+      </div>
+      <h3>Other target widths</h3>
+      <div class="table-wrap"><table><thead><tr><th>Viewport</th><th>Layout behavior</th><th>Priority</th></tr></thead><tbody>
+        <tr><td>360 × 800 phone</td><td>Single column; balance and expense form first; history collapsed; full-width save action; no horizontal scroll.</td><td>Essential actions fit in the first screen where practical.</td></tr>
+        <tr><td>390 × 844 phone</td><td>Reference mobile mockup shown above; history summary remains compact.</td><td>Primary phone target.</td></tr>
+        <tr><td>768 × 1024 tablet portrait</td><td>Two-column summary only where labels remain readable; forms stack into two rows; touch controls remain large.</td><td>Comfortable scroll allowed.</td></tr>
+        <tr><td>1024 × 768 tablet landscape</td><td>Compact header, balance strip and quick-entry panel visible; secondary history collapses; summary uses two clear charts.</td><td>Primary low-scroll target.</td></tr>
+        <tr><td>1440 × 900 desktop</td><td>Constrained reading width, balanced two-column work area, no stretched inputs.</td><td>Use space without making rows excessively wide.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section id="architecture" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">06 · Technical design</p><h2>Small Flask app, explicit ownership boundaries.</h2><p>Keep the existing stack and deployment: Python, Flask, SQLite, Jinja templates, local JavaScript/CSS and Chart.js, Gunicorn, Docker Compose, persistent SQLite volume, and the existing reverse proxy.</p></div><span class="section-no">SYSTEM</span></div>
+      <h3>Proposed SQLite model</h3>
+      <div class="table-wrap"><table><thead><tr><th>Table</th><th>Key columns</th><th>Rules</th></tr></thead><tbody>
+        <tr><td><code>users</code></td><td>id, email, display_name, password_hash, theme, timezone, created_at</td><td>Unique normalized email. Store a password hash only. Theme is a preference token; no gender is stored.</td></tr>
+        <tr><td><code>budgets</code></td><td>id, owner_id, title, reason_code, reason_label, initial_amount, currency, start_date, end_date, timezone, status, timestamps</td><td>Foreign key to owner; integer amount; validated ISO dates; index by owner/status/date.</td></tr>
+        <tr><td><code>categories</code></td><td>id, budget_id, name, active, sort_order</td><td>Seed defaults per new budget; unique name per budget; renaming preserves expense links; used categories are archived rather than deleted.</td></tr>
+        <tr><td><code>expenses</code></td><td>id, budget_id, category_id, expense_date, description, amount, created_at, updated_at</td><td>Integer amount > 0; foreign keys and indexes; ensure selected category belongs to that same budget.</td></tr>
+        <tr><td><code>login_attempts</code></td><td>identifier, failures, window_start, blocked_until</td><td>Rate-limit sign-in without exposing whether an account exists.</td></tr>
+      </tbody></table></div>
+      <p>Enable SQLite foreign keys on every connection. Use parameterized SQL, transaction contexts, and <code>BEGIN IMMEDIATE</code> for multi-step creation/migration. A composite uniqueness/foreign-key rule can enforce that <code>(budget_id, category_id)</code> references a category from the same budget.</p>
+      <h3>Server-side calculations</h3>
+      <div class="grid two">
+        <article class="tile"><h4>Core equations</h4><p><code>spent = SUM(expenses.amount for selected budget)</code><br><code>available = initial_amount - spent</code><br><code>used_percent = spent / initial_amount × 100</code><br><code>category_total = SUM(expenses grouped by category)</code><br><code>daily_total = SUM(expenses grouped by ISO date)</code></p></article>
+        <article class="tile"><h4>Remaining-day guidance</h4><p>Use the budget timezone. Before its start, count the full period; during it, include today among remaining days; after the end, count zero. Recommended per day is <code>max(available, 0) / remaining_days</code>. If available ≤ 0 or there are no days, show a warning instead of a spending suggestion.</p></article>
+      </div>
+      <ul><li>Future-dated expenses count once in total spent and reduce the available balance once. Label the date in the expense list; never add future amounts again to a projected total.</li><li>Negative available balances remain visible. Do not clamp the actual balance or percentage; cap only the visual bar width and expose the real values to assistive technology.</li><li>Empty budget charts show a useful empty state. Category totals must add to total spent, including uncategorized legacy expenses through a safe migration mapping.</li><li>The selected date filter changes only the movements list and daily subtotal. Whole-budget balance and summary remain clearly labeled and unchanged.</li></ul>
+      <h3>API surface</h3>
+      <div class="table-wrap"><table><thead><tr><th>Method and route</th><th>Behavior</th><th>Protection</th></tr></thead><tbody>
+        <tr><td><code>GET /api/budgets</code></td><td>List only the signed-in user’s budgets and summary metadata.</td><td>Login required.</td></tr>
+        <tr><td><code>POST /api/budgets</code></td><td>Create budget after purpose, amount, currency, and period validation.</td><td>Login + CSRF.</td></tr>
+        <tr><td><code>GET/PUT /api/budgets/&lt;id&gt;</code></td><td>Read or update an owned budget’s editable fields.</td><td>Verify owner in every query; CSRF on PUT.</td></tr>
+        <tr><td><code>POST /api/budgets/&lt;id&gt;/archive</code></td><td>Archive without deleting expenses.</td><td>Login + CSRF; owner scope.</td></tr>
+        <tr><td><code>GET/POST /api/budgets/&lt;id&gt;/expenses</code></td><td>List/create expenses for that budget.</td><td>Login; owner and budget status; CSRF on POST.</td></tr>
+        <tr><td><code>PUT/DELETE /api/budgets/&lt;id&gt;/expenses/&lt;expense_id&gt;</code></td><td>Edit/delete an owned expense; delete requires UI confirmation.</td><td>Login + CSRF; both budget and expense ownership checked.</td></tr>
+        <tr><td><code>GET /api/budgets/&lt;id&gt;/summary</code></td><td>Return calculated KPIs and chart datasets.</td><td>Login and owner scope.</td></tr>
+        <tr><td><code>GET/POST /login</code>, <code>POST /logout</code>, <code>GET /health</code></td><td>Authentication, session end, and non-sensitive liveness.</td><td>CSRF for state changes; health reveals no private data.</td></tr>
+      </tbody></table></div>
+      <h3>Authentication and account provisioning</h3>
+      <p>Move from the current single administrator password to an account table with per-user password hashes and owner-scoped budgets. Keep public registration disabled in the first production cut; provision accounts through a safe owner/admin command until email verification and password recovery are designed. Use secure, HttpOnly, SameSite cookies; Secure behind HTTPS; CSRF protection; login throttling; generic login errors; no secrets in Git or logs. Every route must scope SQL by the authenticated owner, not rely on a hidden budget ID from the browser.</p>
+    </section>
+
+    <section class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">07 · Migration and reliability</p><h2>Turn “Mi viaje” into the first ordinary budget.</h2><p>Preserve the deployed account and all expenses. Treat migration as a one-time, backed-up, repeatable data operation.</p></div><span class="section-no">DATA SAFETY</span></div>
+      <ol><li>Take a verified SQLite online backup and record its path. Confirm the backup integrity with SQLite’s backup API and <code>PRAGMA integrity_check</code>.</li><li>Add schema migration tracking (version number or migrations table). Do not replace existing tables or reset the persistent volume.</li><li>Create the first owner account from the existing admin credential using a secure migration path. Never print plaintext credentials or store them in a migration log.</li><li>Create one budget for the current trip with reason <code>travel</code>, title “Mi viaje”, original 5,000,000 COP amount and existing start/end dates.</li><li>Move every existing expense to the new budget, retain amounts, dates, category associations, and timestamps, then verify row counts and financial totals before marking the migration version complete.</li><li>Make the migration idempotent: a retry detects the completed migration and does not duplicate users, budgets, categories, or expenses.</li><li>Keep the backup until production login, budget selection, expense CRUD, and totals have been verified. Provide a tested rollback procedure before removing legacy columns/tables.</li></ol>
+      <div class="callout red"><strong>Never initialize a new empty schema over the live volume.</strong> Migration code must inspect the existing schema version, run in a transaction where SQLite permits it, retain the source records, and abort on a count or sum mismatch.</div>
+      <h3>Persistence and recovery</h3>
+      <ul><li>Keep <code>/data/travel_budget.sqlite3</code> in the existing named Docker volume. Image rebuilds and container recreation must not remove it.</li><li>Use SQLite’s online backup API while the app is running. Store dated backups outside the image and inaccessible over HTTP; copy periodic backups off the VPS.</li><li>Restore into a separate temporary database first, run integrity and row-count checks, then perform a documented controlled replacement.</li><li>Never run <code>docker compose down -v</code> on production data. Run migrations before bringing up the new application version or provide backwards-compatible startup behavior.</li></ul>
+    </section>
+
+    <section id="roadmap" class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">08 · Implementation roadmap</p><h2>Build in verified vertical slices.</h2><p>Keep each stage deployable. Finish persistence and ownership rules before polishing the multi-budget screens.</p></div><span class="section-no">BUILD</span></div>
+      <div class="phase-list">
+        <article class="phase"><div><h3>Product decisions and acceptance examples</h3><p>Confirm first-release currencies, account provisioning, purpose codes, savings-period meaning, budget status transitions, and whether expenses are permitted on archived/completed budgets. Write examples for one travel budget, one emergency envelope, and one “Other” budget.</p></div><div class="deliver">One-page decision record; no code changes.</div></article>
+        <article class="phase"><div><h3>Database schema and migration</h3><p>Add users, budgets, budget-scoped categories, expenses with budget ownership, indexes, constraints, and migration versioning. Write a backup-first migration from the current singleton settings and expense tables; preserve records exactly and support safe reruns.</p></div><div class="deliver">Migration + rollback notes + preservation checks.</div></article>
+        <article class="phase"><div><h3>Authentication and ownership APIs</h3><p>Replace the singleton password lookup with user login and owner-scoped queries. Add budget list/create/read/update/archive and category endpoints. Verify every route rejects unauthenticated requests and cross-account IDs.</p></div><div class="deliver">Secure APIs; no cross-user data access.</div></article>
+        <article class="phase"><div><h3>Budget selection and setup flow</h3><p>Create the post-login selector and a three-step purpose → money/period → review wizard. Implement preset purposes and “Otro motivo”, sensible date defaults, Spanish validation, and selected-budget switching.</p></div><div class="deliver">A user can create and reopen distinct budgets.</div></article>
+        <article class="phase"><div><h3>Budget-scoped expense workflow</h3><p>Adapt existing create/edit/delete/list routes and UI to carry the selected budget ID. Retain quick entry, date search, sorting, collapsed history, confirmation before delete, and immediate financial refresh.</p></div><div class="deliver">CRUD works independently per budget.</div></article>
+        <article class="phase"><div><h3>Summary calculations and visualizations</h3><p>Move calculations to the selected-budget service/API. Add per-purpose generic labels, category totals, day series, remaining-day guidance, overspend state, and empty states. Confirm dashboard and charts use the same backend result.</p></div><div class="deliver">Totals reconcile in each budget.</div></article>
+        <article class="phase"><div><h3>Responsive polish, themes, and accessibility</h3><p>Add the three optional theme tokens, store preference on the user, preserve shared semantic colors, bundle fonts locally, refine phone/tablet/desktop breakpoints, and check keyboard focus, contrast, labels, reduced motion, and touch targets.</p></div><div class="deliver">390×844, 768×1024, 1024×768, 1440×900 reviewed.</div></article>
+        <article class="phase"><div><h3>Migration rehearsal and production release</h3><p>Restore a copy of production data into staging, run the migration, verify login and totals, then deploy with a backup and health check. Keep the existing Nginx route and Docker network; rebuild only the app service.</p></div><div class="deliver">Verified production data and rollback path.</div></article>
+      </div>
+      <h3>Suggested project modules</h3>
+      <div class="tile"><p class="mono">app/auth.py · user login and current-user helpers<br>app/budgets.py · budget lifecycle and validation<br>app/expenses.py · scoped expense CRUD<br>app/summary.py · integer calculations and chart datasets<br>app/database.py · SQLite connection, schema version and migrations<br>app/routes.py · small Flask routes calling the domain functions<br>app/templates/login.html · app/templates/budgets.html · app/templates/index.html<br>app/static/css/app.css · app/static/js/app.js · app/static/vendor/chart.umd.min.js<br>scripts/migrate_general_budgets.py · scripts/backup_db.py · scripts/restore_db.py</p><p class="muted small">Keep existing Flask/Jinja/SQLite/vanilla JS. Split modules only where clear ownership or calculations warrant it; avoid a framework rewrite.</p></div>
+    </section>
+
+    <section class="plan-section">
+      <div class="section-heading"><div><p class="eyebrow" style="color:#34816a">09 · Verification plan</p><h2>Prove boundaries and balances, not just screens.</h2><p>Automated checks should cover tenant isolation, migration, money arithmetic, and persistence. Browser checks should follow complete account journeys.</p></div><span class="section-no">QUALITY</span></div>
+      <div class="grid two">
+        <article class="tile"><h3>Backend test cases</h3><ul><li>Login, logout, CSRF rejection, rate limiting, session-cookie settings.</li><li>Two users cannot list, read, edit, archive, or delete one another’s budgets or expenses by changing an ID.</li><li>Create all preset reasons and a valid custom reason; reject blank/oversized custom labels, zero/negative/decimal COP, malformed dates, and end-before-start.</li><li>Budget switching always selects its own category set and transactions.</li><li>Expense create/edit/delete updates total, remaining, category sum, and daily sum consistently.</li><li>Overspend remains negative; daily guidance becomes a warning. Before/within/after-period date boundaries use the budget timezone.</li><li>Future-dated expense counts once. Empty data returns stable chart datasets.</li><li>Migration from current database preserves user access, expense row count, category mapping, and total amount; rerunning migration makes no duplicates.</li><li>Backup and restore retain multiple users, budgets, and expenses after application/container restart.</li></ul></article>
+        <article class="tile"><h3>Browser journeys</h3><ol><li>Sign in and select the existing migrated trip budget.</li><li>Create an emergency budget with custom dates and a starting amount; verify the review and balance.</li><li>Choose “Otro motivo”, enter a reason, and confirm the resulting card shows that label.</li><li>Record an expense, then edit and delete a clearly identified test expense.</li><li>Switch budgets; verify expenses and balances do not leak between them.</li><li>Filter the history by one date and clear the filter. Confirm whole-budget KPIs remain unchanged.</li><li>Change visual preset and reload; selected theme persists without changing any monetary values.</li><li>Refresh, log out/in, and restart the app; verify all budget data remains.</li></ol></article>
+      </div>
+      <h3>Release acceptance checklist</h3>
+      <ul class="checklist"><li>User login is required and data is owner-scoped.</li><li>Every new budget stores purpose, available amount, dates, currency, and timezone.</li><li>“Other” custom reason is validated and displayed consistently.</li><li>Previous budgets can be selected and archived, never accidentally lost.</li><li>Expense CRUD is tied to the active budget and updates totals immediately.</li><li>Category and daily totals reconcile with total spending.</li><li>Mobile layout has no horizontal scroll or clipped controls.</li><li>Three optional themes remain legible and semantic colors stay stable.</li><li>Production migration has a verified backup and rollback method.</li><li>Container rebuild/update leaves the persistent SQLite volume intact.</li></ul>
+    </section>
+    <p class="footer">General Budget App · Product and implementation plan · Prepared as a standalone local HTML document. Interface examples are Spanish; this specification is in English.</p>
+  </main>
+</body>
+</html>

@@ -2,8 +2,10 @@
 """Restore a SQLite backup. Stop the application before running this command."""
 import argparse
 import os
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.database import connect
 
 

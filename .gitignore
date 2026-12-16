@@ -21,3 +21,8 @@ code.bash
 *.xlsx
 *.xlsm
 /docs/VPS_INSPECTION.md
+.codex-browser/
+.codex-*.png
+.codex-*.mjs
+.codex-*.py
+.codex-*.json

@@ -1,785 +1,1099 @@
 (() => {
-  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  "use strict";
   const $ = (selector) => document.querySelector(selector);
-  const nf0 = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
-  const nf2 = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const money = (value) => `${value < 0 ? '-$' : '$'}${nf0.format(Math.abs(Math.round(value)))}`;
-  // Cifras cortas para ejes: $500 mil · $1,2 M
-  const short = (value) => {
-    const abs = Math.abs(value), sign = value < 0 ? '-' : '';
-    if (abs >= 1e6) return `${sign}$${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(abs / 1e6)} M`;
-    if (abs >= 1e3) return `${sign}$${nf0.format(abs / 1e3)} mil`;
-    return `${sign}$${nf0.format(abs)}`;
+  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const money = (value) =>
+    new Intl.NumberFormat("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0,
+    }).format(value);
+  const nf = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+  const dateText = (value, long = false) =>
+    new Intl.DateTimeFormat("es-CO", {
+      day: "numeric",
+      month: long ? "long" : "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${value}T12:00:00Z`));
+  const dateIn = (zone) =>
+    new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: zone,
+    }).format(new Date());
+  const esc = (value) =>
+    String(value).replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  const clamp = (value) => Math.max(0, Math.min(100, value));
+  const paths = {
+    job_search:
+      '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12c6 4 12 4 18 0m-9 0v4"/>',
+    travel: '<path d="m3 11 7 2 4 8 2-1-1-7 6-6c2-2 0-4-2-2l-6 6-7-1-3 1Z"/>',
+    emergency:
+      '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="M12 8v8m-4-4h8"/>',
+    savings:
+      '<path d="M5 10c0-4 13-5 14 1l2 1v4h-3l-1 4h-3v-3H9v3H6l-1-4-2-2V9l3 1m7-5V3m-3 5h5"/>',
+    home: '<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-8h6v8"/>',
+    purchase: '<path d="M5 8h14l2 13H3L5 8Zm3 0V6a4 4 0 0 1 8 0v2"/>',
+    education:
+      '<path d="m2 8 10-5 10 5-10 5L2 8Zm4 3v7c4 3 8 3 12 0v-7m4-3v9"/>',
+    event:
+      '<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M7 3v6m10-6v6M3 12h18m-14 4h3m4 0h3"/>',
+    other: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/>',
+    food: '<path d="M5 3v7m4-7v7M3 3v4c0 5 8 5 8 0V3M7 11v10m13-18c-5 3-5 10-1 10h1V3Zm0 10v8"/>',
+    transport:
+      '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 10h16M7 18v3m10-3v3M8 14h1m6 0h1"/>',
+    services: '<path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/>',
+    health: '<path d="M8 3h8v5h5v8h-5v5H8v-5H3V8h5V3Z"/>',
+    edit: '<path d="m15 4 5 5M4 20l1-6L16 3c2-2 6 2 4 4L9 18l-5 2Z"/>',
+    trash: '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   };
-  const dateLabel = (iso, options = { day: '2-digit', month: 'short', year: 'numeric' }) =>
-    new Intl.DateTimeFormat('es-CO', options).format(new Date(`${iso}T12:00:00`));
-  const displayDate = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '';
-  function parseDisplayDate(value) {
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
-    if (!match) return null;
-    const [, dayText, monthText, yearText] = match;
-    const day = Number(dayText), month = Number(monthText), year = Number(yearText);
-    const parsed = new Date(Date.UTC(year, month - 1, day));
-    if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null;
-    return `${yearText}-${monthText}-${dayText}`;
-  }
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const store = {
-    get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } },
-    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* sin almacenamiento */ } },
-    del(key) { try { localStorage.removeItem(key); } catch (_) { /* sin almacenamiento */ } },
+  const icon = (name) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.other}</svg>`;
+  const reasons = {
+    job_search: "Búsqueda de empleo",
+    travel: "Viaje",
+    emergency: "Emergencia",
+    savings: "Ahorro",
+    home: "Hogar",
+    purchase: "Compra",
+    education: "Educación",
+    event: "Evento",
+    other: "Otro motivo",
   };
-
-  let expenses = [], categories = [], settings = {}, summary = null;
-  let categoryChart, dailyChart, toastTimer, saving = false, freshId = null, shownRemaining = null;
-  let currentView = 'expenses';
-  let entryCurrency = 'COP';
+  const standardCategories = [
+    "Vivienda",
+    "Alimentación",
+    "Servicios",
+    "Transporte",
+    "Salud",
+    "Búsqueda de empleo",
+    "Otros",
+  ];
+  const travelCategories = [
+    "Alimentación",
+    "Hospedaje",
+    "Transporte",
+    "Entretenimiento",
+    "Compras",
+    "Salud y emergencias",
+    "Otros",
+  ];
+  const state = {
+    budgets: [],
+    snapshot: null,
+    view: "activity",
+    loadId: 0,
+    busy: false,
+    dirty: false,
+    chart: null,
+    user: null,
+    wizardStep: 1,
+    reason: "job_search",
+    planned: [],
+    wizardDirty: false,
+  };
+  let toastTimer;
 
   async function api(path, options = {}) {
-    const response = await fetch(path, {
-      credentials: 'same-origin', ...options,
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...(options.headers || {}) },
+    const response = await fetch(`/api${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": $("meta[name=csrf-token]").content,
+        ...options.headers,
+      },
     });
-    let data = {};
-    try { data = await response.json(); } catch (_) { /* La respuesta puede no ser JSON. */ }
     if (response.status === 401) {
-      location.href = '/login';
-      throw new Error('Inicia sesión de nuevo.');
+      location.assign("/login");
+      throw new Error("Tu sesión terminó. Ingresa de nuevo.");
     }
-    if (!response.ok) throw new Error(data.error || 'No fue posible completar la solicitud.');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(
+        data.error || "No pudimos completar la operación. Inténtalo de nuevo.",
+      );
     return data;
   }
-
-  function toast(message, isError = false) {
-    const element = $('#toast');
-    element.textContent = message;
-    element.classList.toggle('error', isError);
-    element.classList.add('show');
+  const send = (path, method, body) =>
+    api(path, {
+      method,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  function feedback(selector, message = "", error = false) {
+    $(selector).textContent = message;
+    $(selector).classList.toggle("error", error);
+  }
+  function toast(message, error = false) {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => element.classList.remove('show'), 2600);
+    $("#toast").hidden = false;
+    $("#toast").textContent = message;
+    $("#toast").classList.toggle("error", error);
+    toastTimer = setTimeout(() => {
+      $("#toast").hidden = true;
+    }, 4500);
   }
-
-  function feedback(element, message, isError = false) {
-    element.textContent = message;
-    element.classList.toggle('error', isError);
+  function showError(error) {
+    $("#page-error").hidden = false;
+    $("#page-error span").textContent =
+      error.message || "No hay conexión. Inténtalo de nuevo.";
   }
-
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, (character) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[character]));
+  function ask(title, description, label = "Continuar", danger = false) {
+    return new Promise((resolve) => {
+      const dialog = $("#confirm-dialog");
+      $("#confirm-title").textContent = title;
+      $("#confirm-description").textContent = description;
+      $("#confirm-ok").textContent = label;
+      $("#confirm-ok").className = `button ${danger ? "danger" : "primary"}`;
+      const finish = (answer) => {
+        dialog.close();
+        $("#confirm-ok").onclick = null;
+        $("#confirm-cancel").onclick = null;
+        dialog.oncancel = null;
+        resolve(answer);
+      };
+      $("#confirm-ok").onclick = () => finish(true);
+      $("#confirm-cancel").onclick = () => finish(false);
+      dialog.oncancel = (event) => {
+        event.preventDefault();
+        finish(false);
+      };
+      dialog.showModal();
+      $("#confirm-cancel").focus();
+    });
   }
-
-  async function loadAll() {
-    const [settingsResponse, categoryResponse, expenseResponse, summaryResponse] = await Promise.all([
-      api('/api/settings'), api('/api/categories'), api('/api/expenses'), api('/api/summary'),
-    ]);
-    settings = settingsResponse;
-    categories = categoryResponse.categories;
-    expenses = expenseResponse.expenses;
-    summary = summaryResponse;
-    renderCategories();
-    renderExpenses();
-    renderFinancials();
-    renderSettings();
-    refreshFx();
-    if (currentView === 'summary') drawCharts();
+  async function canLeave() {
+    if (state.busy) return false;
+    if (!state.dirty) return true;
+    if (
+      !(await ask(
+        "Tienes un gasto sin guardar",
+        "Si cambias de presupuesto, se perderán los cambios de este formulario.",
+        "Descartar cambios",
+      ))
+    )
+      return false;
+    resetExpenseForm();
+    return true;
   }
-
-  function renderCategories() {
-    const selected = $('#expense-category').value;
-    $('#expense-category').innerHTML = '<option value="" selected>Elige…</option>' + categories
-      .map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join('');
-    if (categories.some((category) => String(category.id) === selected)) {
-      $('#expense-category').value = selected;
-    }
-  }
-
-  /* ---------- Historial ---------- */
-  const iconEdit = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
-  const iconTrash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/></svg>';
-
-  function renderExpenses() {
-    const root = $('#expense-list');
-    const filterText = $('#expense-filter-text').value.trim();
-    const chosenDate = parseDisplayDate(filterText);
-    const ascending = $('#sort-order').value === 'asc';
-    const filtered = expenses.filter((expense) => !chosenDate || expense.date === chosenDate);
-    const sorted = [...filtered].sort((a, b) => ascending
-      ? a.date.localeCompare(b.date) || a.id - b.id
-      : b.date.localeCompare(a.date) || b.id - a.id);
-    const count = expenses.length;
-    $('#history-count').textContent = `${count} ${count === 1 ? 'movimiento' : 'movimientos'}`;
-    $('#clear-date-filter').hidden = !filterText;
-
-    if (filterText && !chosenDate) {
-      $('#filter-status').textContent = 'Escribe una fecha válida: DD/MM/AAAA.';
-    } else if (chosenDate) {
-      const dayTotal = filtered.reduce((sum, item) => sum + item.amount, 0);
-      const visibleText = filtered.length === 1 ? '1 gasto' : `${filtered.length} gastos`;
-      $('#filter-status').textContent = `${visibleText} el ${dateLabel(chosenDate, { day: 'numeric', month: 'long' })} · total del día ${money(dayTotal)}. Tu presupuesto sigue contando todo el viaje.`;
-    } else {
-      $('#filter-status').textContent = count ? '' : 'Aquí aparecerán tus gastos cuando registres el primero.';
-    }
-
-    if (!sorted.length) {
-      const message = chosenDate
-        ? `No hay gastos para el ${dateLabel(chosenDate)}.`
-        : 'Registra el primero en el formulario.';
-      root.innerHTML = `<div class="empty-state"><strong>${chosenDate ? 'Sin gastos ese día' : 'Aún no hay gastos'}</strong>${message}</div>`;
-      return;
-    }
-
-    root.innerHTML = sorted.map((expense) => {
-      const note = expense.description.trim();
-      const name = escapeHtml(note || expense.category);
-      return `
-        <article class="expense-row${expense.id === freshId ? ' fresh' : ''}">
-          <span class="expense-date">${dateLabel(expense.date, { day: '2-digit', month: 'short' })}</span>
-          <span class="expense-description${note ? '' : ' empty'}" title="${name}">${note ? name : 'Sin observación'}</span>
-          <span class="expense-category">${escapeHtml(expense.category)}</span>
-          <strong class="expense-amount">${money(expense.amount)}</strong>
-          <span class="row-actions">
-            <button class="icon-action" data-edit="${expense.id}" type="button" aria-label="Editar ${name}" title="Editar">${iconEdit}</button>
-            <button class="icon-action delete" data-delete="${expense.id}" type="button" aria-label="Borrar ${name}" title="Borrar">${iconTrash}</button>
-          </span>
-        </article>`;
-    }).join('');
-    freshId = null;
-  }
-
-  /* ---------- Cifras principales ---------- */
-  function animateNumber(element, from, to) {
-    if (reducedMotion || from === null || from === to) { element.textContent = money(to); return; }
-    const start = performance.now(), duration = 650;
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      element.textContent = money(from + (to - from) * eased);
-      if (t < 1) requestAnimationFrame(tick); else element.textContent = money(to);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  const percentText = (value) => `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(value)} %`;
-
-  function tripDays() {
-    return Math.round((new Date(`${settings.trip_end}T12:00:00`) - new Date(`${settings.trip_start}T12:00:00`)) / 86400000) + 1;
-  }
-
-  function todayIso() {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: settings.timezone || 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
+  function updateDateLabel(zone) {
+    $("#today-label").textContent = new Intl.DateTimeFormat("es-CO", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: zone,
     }).format(new Date());
   }
 
-  function renderFinancials() {
-    const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
-    const remaining = settings.initial_budget - total;
-    const over = remaining < 0;
-    animateNumber($('#remaining-value'), shownRemaining, remaining);
-    if (shownRemaining !== null && shownRemaining !== remaining && !reducedMotion) {
-      const amount = $('#remaining-value');
-      amount.classList.remove('bump'); void amount.offsetWidth; amount.classList.add('bump');
+  async function refreshBudgets() {
+    state.budgets = (await api("/budgets")).budgets;
+    renderBudgets();
+  }
+  function renderBudgets() {
+    const previous = $("#show-previous").checked;
+    const budgets = state.budgets.filter(
+      (b) => previous || (b.status === "active" && b.period_state !== "ended"),
+    );
+    const previousCount =
+      state.budgets.length -
+      state.budgets.filter(
+        (b) => b.status === "active" && b.period_state !== "ended",
+      ).length;
+    $("#budget-count").textContent = state.budgets.length;
+    if (!budgets.length) {
+      $("#budget-list").innerHTML =
+        `<div class="empty-state"><span class="empty-symbol" aria-hidden="true">▱</span><b>${state.budgets.length ? "Tus planes anteriores están guardados." : "Aquí empieza tu próximo plan."}</b>${previousCount ? "Activa «Ver anteriores y archivados» para consultarlos." : "Crea un presupuesto con tus ahorros reales. Tú decides el punto de partida."}</div>`;
+      return;
     }
-    shownRemaining = remaining;
-    $('#budget-value').textContent = money(settings.initial_budget);
-    $('#spent-value').textContent = money(total);
-    $('#balance-card').classList.toggle('over-budget', over);
-    $('#remaining-note').textContent = over ? 'Presupuesto superado' : 'Disponible para el resto del viaje';
-    const pct = settings.initial_budget ? (total / settings.initial_budget) * 100 : 0;
-    $('#percent-hero').textContent = `${percentText(Math.round(pct * 10) / 10)} usado`;
-    const bounded = Math.min(100, Math.max(0, pct));
-    $('#hero-meter-fill').style.width = `${bounded}%`;
-    $('#hero-meter-fill').classList.toggle('over', over);
-    $('#hero-meter').setAttribute('aria-valuenow', String(Math.round(bounded)));
-
-    // Saludo y fechas
-    $('#greeting-sub').textContent = over ? 'Ya superaste tu presupuesto.' : total === 0 ? 'Aún no registras gastos.' : 'Así va tu presupuesto.';
-    const today = todayIso();
-    const dayIndex = today >= settings.trip_start && today <= settings.trip_end
-      ? Math.round((new Date(`${today}T12:00:00`) - new Date(`${settings.trip_start}T12:00:00`)) / 86400000) + 1 : null;
-    const range = `${dateLabel(settings.trip_start, { day: 'numeric', month: 'short' })} – ${dateLabel(settings.trip_end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
-    $('#trip-dates-text').textContent = range;
-    $('#trip-day').textContent = dayIndex ? ` · día ${dayIndex} de ${tripDays()}` : '';
-
-    if (summary) {
-      $('#today-daily').textContent = money(summary.recommended_daily);
-      $('#today-daily-note').textContent = summary.remaining_days ? `al día · ${summary.remaining_days} ${summary.remaining_days === 1 ? 'día' : 'días'}` : 'el viaje terminó';
-      $('#days-left').textContent = String(summary.remaining_days);
-      $('#days-left-note').textContent = `hasta el ${dateLabel(settings.trip_end, { day: 'numeric', month: 'short' })}`;
-      renderMiniCategories();
-      renderSummaryPanel();
+    $("#budget-list").innerHTML = budgets
+      .map((b) => {
+        const used = (b.total_spent / b.initial_amount) * 100;
+        const status =
+          b.status === "archived"
+            ? "Archivado"
+            : b.status === "completed"
+              ? "Completado"
+              : b.period_state === "ended"
+                ? "Período finalizado"
+                : b.period_state === "upcoming"
+                  ? "Próximamente"
+                  : "En curso";
+        return `<button type="button" class="budget-card${state.snapshot?.budget.id === b.id ? " selected" : ""}" data-budget="${b.id}"><div class="budget-card-top">${icon(b.reason_code)}<span>${status}</span></div><h3>${esc(b.title)}</h3><p>${esc(b.reason)} · ${dateText(b.start_date)} – ${dateText(b.end_date)}</p><strong class="card-balance${b.remaining < 0 ? " negative" : ""}">${money(b.remaining)}</strong><p>Disponible de ${money(b.initial_amount)}</p><div class="meter" aria-hidden="true"><i style="width:${clamp(used)}%"></i></div><div class="card-footer"><span>${nf.format(used)}% utilizado</span><span>Abrir presupuesto →</span></div></button>`;
+      })
+      .join("");
+  }
+  async function openSelector() {
+    if (!(await canLeave())) return;
+    ++state.loadId;
+    $("#selector").hidden = false;
+    $("#workspace").hidden = true;
+    $$(".nav-link").forEach((b) => {
+      b.classList.remove("selected");
+      b.setAttribute("aria-pressed", "false");
+    });
+    try {
+      await refreshBudgets();
+    } catch (error) {
+      showError(error);
     }
-    renderRemainingEur();
+    $("#selector-title").focus({ preventScroll: true });
   }
-
-  // Agrupa categorías: máximo `max` barras; lo que sobra (y "Otros") se suma en "Otros".
-  function groupCategories(list, max = 6) {
-    const isOtros = (item) => item.name.trim().toLowerCase() === 'otros';
-    const main = list.filter((item) => !isOtros(item)).sort((a, b) => b.amount - a.amount);
-    const otros = list.filter(isOtros);
-    if (main.length + (otros.length ? 1 : 0) <= max) return [...main, ...otros.map((item) => ({ ...item, name: 'Otros' }))];
-    const keep = main.slice(0, max - 1), rest = [...main.slice(max - 1), ...otros];
-    return [...keep, { name: 'Otros', amount: rest.reduce((sum, item) => sum + item.amount, 0), includes: rest.filter((item) => !isOtros(item)).map((item) => item.name) }];
+  async function loadBudget(id, reset = false) {
+    const ticket = ++state.loadId;
+    const snapshot = await api(`/budgets/${id}`);
+    if (ticket !== state.loadId) return false;
+    state.snapshot = snapshot;
+    if (reset) {
+      $("#search").value = "";
+      $("#filter-date").value = "";
+    }
+    $("#page-error").hidden = true;
+    $("#selector").hidden = true;
+    $("#workspace").hidden = false;
+    renderWorkspace();
+    if (reset) resetExpenseForm();
+    return true;
   }
-
-  function renderMiniCategories() {
-    const root = $('#mini-cats');
-    const list = groupCategories(summary.categories, 6);
-    if (!list.length) { root.innerHTML = '<p class="mini-empty">Cuando registres gastos, aquí verás las categorías con más gasto.</p>'; return; }
-    const max = Math.max(...list.map((item) => item.amount));
-    root.innerHTML = list.map((item) => `
-      <div class="mini-cat"><span class="mini-cat-name">${escapeHtml(item.name)}</span><span class="mini-cat-amount">${money(item.amount)}</span>
-      <span class="mini-cat-bar" aria-hidden="true"><span style="width:${Math.max(3, (item.amount / max) * 100)}%"></span></span></div>`).join('');
+  async function chooseBudget(id) {
+    if (!(await canLeave())) return;
+    try {
+      if (await loadBudget(id, true)) {
+        document.title = `${state.snapshot.budget.title} · Margen`;
+        $("#main").focus({ preventScroll: true });
+      }
+    } catch (error) {
+      showError(error);
+    }
   }
-
-  function renderSummaryPanel() {
-    const data = summary;
-    $('#kpi-remaining').textContent = money(data.remaining);
-    $('#kpi-remaining').closest('.kpi').classList.toggle('negative', data.remaining < 0);
-    $('#kpi-spent').textContent = money(data.total_spent);
-    $('#kpi-daily').textContent = data.warning ? '$0' : money(data.recommended_daily);
-    $('#recommendation').textContent = data.warning
-      ? 'Presupuesto agotado.'
-      : data.remaining_days ? `durante ${data.remaining_days} ${data.remaining_days === 1 ? 'día' : 'días'} restantes` : 'El viaje ya terminó.';
-    const top = data.categories[0];
-    $('#kpi-top').textContent = top ? top.name : 'Sin gastos';
-    $('#kpi-top-amount').textContent = top ? `${money(top.amount)} · ${percentText(Math.round(top.amount / data.total_spent * 1000) / 10)}` : 'Aún sin gastos';
-    $('#percent-value').textContent = percentText(data.percent_used);
-    const progress = Math.min(100, Math.max(0, data.percent_used));
-    $('#progress-fill').style.width = `${progress}%`;
-    $('#progress-fill').classList.toggle('over', data.remaining < 0);
-    $('#summary-meter').setAttribute('aria-valuenow', String(Math.round(progress)));
-    $('#legend-spent').textContent = money(data.total_spent);
-    $('#legend-remaining').textContent = money(data.remaining);
-    $('#plan-daily').textContent = money(data.original_daily);
-    $('#budget-warning').classList.toggle('hidden', !data.warning);
-    $('#budget-warning').textContent = data.warning || '';
-  }
-
-  /* ---------- Gráficos ---------- */
-  const tooltipStyle = {
-    backgroundColor: '#2a2060', titleColor: '#ffffff', bodyColor: '#e9e6ff', padding: 11, cornerRadius: 10,
-    titleFont: { weight: '700', size: 13 }, bodyFont: { size: 13 }, boxPadding: 4, caretSize: 6, displayColors: false,
-  };
-
-  const amountLabels = {
-    id: 'amountLabels',
-    afterDatasetsDraw(chart, _args, opts) {
-      const meta = chart.getDatasetMeta(0);
-      const dataset = chart.data.datasets[0];
-      if (!dataset || meta.hidden) return;
-      const ctx = chart.ctx;
-      ctx.save();
-      ctx.textBaseline = 'middle';
-      meta.data.forEach((bar, index) => {
-        const value = dataset.data[index];
-        const pct = opts.total ? Math.round((value / opts.total) * 100) : 0;
-        const amountText = money(value), pctText = `  ${pct}%`;
-        ctx.font = '700 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-        const w1 = ctx.measureText(amountText).width;
-        ctx.font = '600 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-        const w2 = ctx.measureText(pctText).width;
-        const inside = bar.x - bar.base > w1 + w2 + 22;
-        const x = inside ? bar.x - 10 - (w1 + w2) : bar.x + 8;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = inside ? '#ffffff' : '#281d73';
-        ctx.font = '700 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-        ctx.fillText(amountText, x, bar.y);
-        ctx.fillStyle = inside ? 'rgba(255,255,255,.85)' : '#5f5a80';
-        ctx.font = '600 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-        ctx.fillText(pctText, x + w1, bar.y);
-      });
-      ctx.restore();
-    },
-  };
-
-  function drawCharts() {
-    if (!window.Chart || !summary) return;
-    const data = summary;
-    Chart.defaults.font.family = '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-    Chart.defaults.color = '#5f5a80';
-    if (categoryChart) categoryChart.destroy();
-    if (dailyChart) dailyChart.destroy();
-    categoryChart = dailyChart = null;
-    const categoryCanvas = $('#category-chart'), dailyCanvas = $('#daily-chart');
-    const hasData = data.total_spent > 0 && data.categories.length > 0;
-    $('#category-empty').classList.toggle('hidden', hasData);
-    $('#daily-empty').classList.toggle('hidden', hasData);
-    categoryCanvas.hidden = dailyCanvas.hidden = !hasData;
-    if (!hasData) return;
-
-    const animation = reducedMotion ? false : { duration: 700, easing: 'easeOutCubic' };
-    const total = data.total_spent;
-    const cats = groupCategories(data.categories, 6);
-    const topIndex = cats.reduce((best, item, index) => item.amount > cats[best].amount ? index : best, 0);
-    categoryChart = new Chart(categoryCanvas.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: cats.map((item) => item.name),
-        datasets: [{
-          data: cats.map((item) => item.amount),
-          backgroundColor: cats.map((_, index) => index === topIndex ? '#c0572d' : '#ebae8c'),
-          hoverBackgroundColor: cats.map((_, index) => index === topIndex ? '#a24520' : '#e0976f'),
-          borderRadius: 7, borderSkipped: false, maxBarThickness: 30, categoryPercentage: .82, barPercentage: .92,
-        }],
-      },
-      plugins: [amountLabels],
-      options: {
-        indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation,
-        layout: { padding: { right: 8 } },
-        plugins: {
-          legend: { display: false }, amountLabels: { total },
-          tooltip: {
-            ...tooltipStyle,
-            callbacks: {
-              title: (items) => items[0].label,
-              label: (item) => `${money(item.raw)} · ${Math.round(item.raw / total * 100)} % del gasto`,
-              afterLabel: (item) => cats[item.dataIndex].includes && cats[item.dataIndex].includes.length ? `Incluye: ${cats[item.dataIndex].includes.join(', ')}` : '',
-            },
-          },
-        },
-        scales: {
-          x: { beginAtZero: true, grace: '4%', grid: { color: 'rgba(95, 90, 128, .12)' }, border: { display: false }, ticks: { callback: (value) => short(value), maxTicksLimit: 4, font: { size: 12 } } },
-          y: { grid: { display: false }, border: { display: false }, ticks: { color: '#281d73', font: { size: 13, weight: '600' } } },
-        },
-      },
-    });
-
-    const plan = data.original_daily;
-    const planLine = {
-      id: 'planLine',
-      afterDatasetsDraw(chart) {
-        const { ctx, chartArea, scales } = chart;
-        if (!chartArea || plan > scales.y.max) return;
-        const y = scales.y.getPixelForValue(plan);
-        ctx.save();
-        ctx.beginPath(); ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeStyle = '#a8731f';
-        ctx.moveTo(chartArea.left, y); ctx.lineTo(chartArea.right, y); ctx.stroke();
-        ctx.restore();
-      },
-    };
-    dailyChart = new Chart(dailyCanvas.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: data.daily.map((item) => dateLabel(item.date, { day: 'numeric', month: 'short' })),
-        datasets: [{
-          label: 'Gasto del día', data: data.daily.map((item) => item.amount),
-          backgroundColor: data.daily.map((item) => item.amount > plan ? '#c0572d' : '#9381ff'),
-          hoverBackgroundColor: data.daily.map((item) => item.amount > plan ? '#a24520' : '#6f5cf0'),
-          borderRadius: 7, borderSkipped: false, maxBarThickness: 40, categoryPercentage: .78, barPercentage: .9,
-        }],
-      },
-      plugins: [planLine],
-      options: {
-        responsive: true, maintainAspectRatio: false, animation,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            ...tooltipStyle,
-            callbacks: {
-              title: (items) => dateLabel(data.daily[items[0].dataIndex].date, { weekday: 'long', day: 'numeric', month: 'long' }),
-              label: (item) => `Gastado: ${money(item.raw)}`,
-              afterLabel: (item) => {
-                const diff = item.raw - plan;
-                return [`Plan diario: ${money(plan)}`, diff > 0 ? `${money(diff)} por encima del plan` : diff < 0 ? `${money(-diff)} por debajo del plan` : 'Justo en el plan'];
-              },
-            },
-          },
-        },
-        scales: {
-          x: { grid: { display: false }, border: { display: false }, ticks: { color: '#5f5a80', font: { size: 12 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } },
-          y: { beginAtZero: true, suggestedMax: plan * 1.15, grid: { color: 'rgba(95, 90, 128, .12)' }, border: { display: false }, ticks: { callback: (value) => short(value), maxTicksLimit: 5, font: { size: 12 } } },
-        },
-      },
-    });
-  }
-
-  /* ---------- Configuración ---------- */
-  function renderSettings() {
-    $('#setting-budget').value = settings.initial_budget;
-    $('#setting-start').value = settings.trip_start;
-    $('#setting-end').value = settings.trip_end;
-    $('#category-settings-list').innerHTML = categories.map((category) => `
-      <li><span>${escapeHtml(category.name)}</span></li>`).join('');
-  }
-
-  /* ---------- Formulario ---------- */
-  function defaultDate() {
-    const today = todayIso();
-    return today >= settings.trip_start && today <= settings.trip_end ? today : settings.trip_start;
-  }
-
-  function clearInvalid() {
-    document.querySelectorAll('#expense-form .field.invalid').forEach((field) => field.classList.remove('invalid'));
-    document.querySelectorAll('#expense-form [aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
-  }
-
-  function markInvalid(input, message) {
-    clearInvalid();
-    input.closest('.field').classList.add('invalid');
-    input.setAttribute('aria-invalid', 'true');
-    feedback($('#expense-feedback'), message, true);
-    input.focus();
-  }
-
-  function setSaveLabel(text, symbol) {
-    $('#save-expense .save-label').textContent = text;
-    if (symbol) $('#save-expense .save-symbol').textContent = symbol;
+  function renderWorkspace() {
+    const { budget: b, summary: s, categories } = state.snapshot;
+    document.title = `${b.title} · Margen`;
+    $("#switch-title").textContent = b.title;
+    $("#budget-title").textContent = b.title;
+    $("#budget-purpose").textContent = b.reason.toUpperCase();
+    $("#budget-subtitle").textContent =
+      b.reason_code === "job_search"
+        ? "Cuida tus ahorros mientras llega tu próximo empleo."
+        : "Tu dinero disponible y tus movimientos, en un solo lugar.";
+    $("#balance-value").textContent = money(s.remaining);
+    $(".balance-panel").classList.toggle("overdrawn", s.remaining < 0);
+    $("#balance-value").classList.toggle(
+      "long-number",
+      money(s.remaining).length > 13,
+    );
+    $("#balance-description").textContent =
+      s.future_reserved > 0
+        ? `Pagos futuros ya descontados: ${money(s.future_reserved)}.`
+        : "Tus ahorros, menos los gastos registrados.";
+    $("#initial-value").textContent = money(s.initial_budget);
+    $("#spent-value").textContent = money(s.total_spent);
+    $("#used-label").textContent = `${nf.format(s.percent_used)}% utilizado`;
+    $("#used-fill").style.width = `${clamp(s.percent_used)}%`;
+    $("#used-meter").setAttribute("aria-valuenow", clamp(s.percent_used));
+    $("#used-meter").setAttribute(
+      "aria-valuetext",
+      `${nf.format(s.percent_used)}% del presupuesto utilizado. ${money(s.total_spent)}.`,
+    );
+    const guide = s.remaining > 0 && s.remaining_days > 0;
+    $("#daily-value").textContent = guide
+      ? money(s.recommended_daily)
+      : s.remaining <= 0
+        ? "Sin disponible"
+        : "Período finalizado";
+    $("#daily-value").classList.toggle(
+      "long-number",
+      $("#daily-value").textContent.length > 13,
+    );
+    $("#daily-value").classList.toggle("text-state", !guide);
+    $("#daily-explanation").textContent = guide
+      ? "Disponible ÷ días restantes. Los pagos aún no registrados no están incluidos."
+      : s.remaining <= 0
+        ? "Revisa los gastos o ajusta los ahorros iniciales de tu plan."
+        : "Ajusta las fechas si necesitas continuar con este plan.";
+    $("#days-left").textContent = s.remaining_days
+      ? `${s.remaining_days} ${s.remaining_days === 1 ? "día por delante" : "días por delante"}`
+      : "0 días restantes";
+    $("#period-label").textContent = `${s.trip_days} días de plan`;
+    $("#period-dates").textContent =
+      `${dateText(b.start_date)} — ${dateText(b.end_date)}`;
+    $("#period-fill").style.width =
+      `${clamp((s.elapsed_days / s.trip_days) * 100)}%`;
+    $("#period-progress").textContent =
+      s.period_state === "upcoming"
+        ? "Aún no comienza"
+        : s.period_state === "ended"
+          ? "Período finalizado"
+          : `Día ${s.elapsed_days} de ${s.trip_days}`;
+    $("#timezone-label").textContent = b.timezone;
+    $("#expense-date").min = b.start_date;
+    $("#expense-date").max = b.end_date;
+    const priorCategory = $("#expense-category").value;
+    $("#expense-category").innerHTML =
+      '<option value="">Selecciona</option>' +
+      categories
+        .map((c) => `<option value="${c.id}">${esc(c.name)}</option>`)
+        .join("");
+    if (categories.some((c) => String(c.id) === priorCategory))
+      $("#expense-category").value = priorCategory;
+    $("#expense-fields").disabled = b.status !== "active";
+    let notice =
+      b.status !== "active"
+        ? `${b.status === "archived" ? "Presupuesto archivado" : "Presupuesto completado"} · Puedes consultar todos tus movimientos. Reactívalo desde Configurar plan para editar.`
+        : "";
+    if (s.period_state === "upcoming")
+      notice += `${notice ? " " : ""}Este plan comienza el ${dateText(b.start_date, true)}. Puedes reservar pagos de ese período desde ahora.`;
+    if (s.warning) notice += `${notice ? " " : ""}${s.warning}`;
+    $("#period-notice").hidden = !notice;
+    $("#period-notice").textContent = notice;
+    $("#last-updated").textContent = `Fechas verificadas · ${b.timezone}`;
+    updateDateLabel(b.timezone);
+    renderExpenses();
+    renderSummary();
+    setView(state.view);
+    updateFutureHint();
   }
 
   function resetExpenseForm() {
-    $('#expense-form').reset();
-    $('#expense-id').value = '';
-    clearInvalid();
-    setExpenseDate(defaultDate());
-    $('#entry-title').textContent = 'Agregar un gasto';
-    setSaveLabel('Guardar gasto', '＋');
-    $('#cancel-edit').classList.add('hidden');
-    updateAmountHint();
+    $("#expense-form").reset();
+    $("#expense-id").value = "";
+    state.dirty = false;
+    if (state.snapshot) {
+      const b = state.snapshot.budget;
+      $("#expense-date").value = [
+        b.start_date,
+        state.snapshot.summary.today,
+        b.end_date,
+      ].sort()[1];
+    }
+    $("#expense-form-title").textContent = "Registrar un gasto";
+    $("#save-expense").innerHTML =
+      'Guardar gasto <span aria-hidden="true">→</span>';
+    $("#cancel-edit").hidden = true;
+    feedback("#expense-feedback");
+    updateFutureHint();
   }
-
-  function setExpenseDate(iso) {
-    $('#expense-date-picker').value = iso;
-    $('#expense-date-text').value = displayDate(iso);
-    $('#expense-date-text').setCustomValidity('');
+  function updateFutureHint() {
+    $("#future-hint").hidden =
+      !state.snapshot ||
+      $("#expense-date").value <= state.snapshot.summary.today;
   }
-
-  function openDatePicker(selector) {
-    const picker = $(selector);
-    if (typeof picker.showPicker === 'function') picker.showPicker();
-    else { picker.focus(); picker.click(); }
+  function categoryIcon(category) {
+    if (/aliment|comida/i.test(category)) return "food";
+    if (/vivienda|hosped|aloj/i.test(category)) return "home";
+    if (/transporte/i.test(category)) return "transport";
+    if (/servicio/i.test(category)) return "services";
+    if (/salud/i.test(category)) return "health";
+    if (/empleo/i.test(category)) return "job_search";
+    return "purchase";
   }
-
-  function setEntryCurrency(currency) {
-    entryCurrency = currency;
-    const euros = currency === 'EUR';
-    const toggle = $('#currency-switch');
-    toggle.dataset.currency = currency;
-    toggle.setAttribute('aria-label', euros
-      ? 'Moneda del valor: euros. Toca para cambiar a pesos colombianos.'
-      : 'Moneda del valor: pesos colombianos. Toca para cambiar a euros.');
-    $('#currency-code').textContent = currency;
-    $('.amount-field').classList.toggle('eur', euros);
-    $('#amount-label').textContent = euros ? 'Valor en euros' : 'Valor en pesos';
-    const input = $('#expense-amount');
-    input.type = euros ? 'text' : 'number';
-    input.setAttribute('inputmode', euros ? 'decimal' : 'numeric');
-    input.placeholder = euros ? '12,50' : '125000';
-    clearInvalid();
-    updateAmountHint();
-  }
-
-  // Valor del campo en pesos enteros; null si está vacío o es inválido, o si falta la tasa.
-  function enteredPesos() {
-    const raw = $('#expense-amount').value.trim();
-    if (entryCurrency === 'COP') return /^[0-9]{1,12}$/.test(raw) && Number(raw) >= 1 ? Number(raw) : null;
-    const euros = parseNumber(raw);
-    if (!Number.isFinite(euros) || euros <= 0 || !fx.active) return null;
-    const pesos = Math.round(euros * fx.active.rate);
-    return pesos >= 1 && pesos <= 999999999999 ? pesos : null;
-  }
-
-  function updateAmountHint() {
-    const hint = $('#amount-hint');
-    const raw = $('#expense-amount').value.trim();
-    if (entryCurrency === 'EUR') {
-      if (!fx.active) { hint.textContent = 'No hay tasa de cambio. Escríbela en el conversor o elige COP.'; return; }
-      const pesos = enteredPesos();
-      hint.textContent = pesos
-        ? `${nf2.format(parseNumber(raw))} EUR ≈ ${money(pesos)} COP · tasa ${nf2.format(fx.active.rate)}`
-        : 'Escribe el valor en euros. Se guardará en pesos con la tasa del conversor.';
+  function renderExpenses() {
+    if (!state.snapshot) return;
+    const { expenses, budget, summary } = state.snapshot;
+    const query = $("#search").value.trim().toLocaleLowerCase("es");
+    const day = $("#filter-date").value;
+    const rows = expenses.filter(
+      (e) =>
+        (!day || e.date === day) &&
+        (!query ||
+          `${e.description} ${e.category}`
+            .toLocaleLowerCase("es")
+            .includes(query)),
+    );
+    const sort = $("#sort").value;
+    rows.sort((a, b) =>
+      sort === "amount"
+        ? b.amount - a.amount || b.id - a.id
+        : sort === "asc"
+          ? a.date.localeCompare(b.date) || a.id - b.id
+          : b.date.localeCompare(a.date) || b.id - a.id,
+    );
+    $("#expense-count").textContent = expenses.length;
+    $("#history-subtotal").textContent =
+      day || query
+        ? `${rows.length} resultados · ${money(rows.reduce((sum, e) => sum + e.amount, 0))}`
+        : `${expenses.length} ${expenses.length === 1 ? "movimiento" : "movimientos"} · ${money(summary.total_spent)}`;
+    if (!rows.length) {
+      $("#expense-list").innerHTML =
+        `<div class="empty-state"><span class="empty-symbol" aria-hidden="true">↔</span><b>${expenses.length ? "No hay coincidencias." : "Tu historia empieza aquí."}</b>${expenses.length ? "Prueba otra fecha o limpia los filtros." : "Registra tu primer gasto o reserva un pago futuro.<br>Tu disponible se actualizará al guardarlo."}</div>`;
       return;
     }
-    const value = Number(raw);
-    if (!value || value < 1) { hint.textContent = 'Elige la categoría y el valor. La observación es opcional (ej. desayuno).'; return; }
-    const eur = fx.active ? ` · ≈ ${nf2.format(value / fx.active.rate)} EUR` : '';
-    hint.textContent = `${money(value)} COP${eur}`;
+    $("#expense-list").innerHTML = rows
+      .map(
+        (e) =>
+          `<div class="expense-row"><span class="expense-icon">${icon(categoryIcon(e.category))}</span><div class="expense-info"><b>${esc(e.description || e.category)}</b><small>${esc(e.category)}${e.date > summary.today ? '<span class="future-tag">Previsto</span>' : ""}</small></div><div class="expense-value"><b>−${money(e.amount)}</b><small>${dateText(e.date)}</small></div>${budget.status === "active" ? `<div class="expense-actions"><button type="button" class="icon-button" data-edit="${e.id}" aria-label="Editar ${esc(e.description || e.category)}" title="Editar gasto">${icon("edit")}</button><button type="button" class="icon-button" data-delete="${e.id}" aria-label="Eliminar ${esc(e.description || e.category)}" title="Eliminar gasto">${icon("trash")}</button></div>` : ""}</div>`,
+      )
+      .join("");
   }
-
-  $('#expense-form').addEventListener('submit', async (event) => {
+  async function editExpense(id) {
+    if (!(await canLeave())) return;
+    const e = state.snapshot.expenses.find((row) => row.id === id);
+    if (!e) return;
+    $("#expense-id").value = e.id;
+    $("#expense-date").value = e.date;
+    $("#expense-category").value = e.category_id;
+    $("#expense-amount").value = e.amount;
+    $("#expense-description").value = e.description;
+    $("#expense-form-title").textContent = "Editar gasto";
+    $("#save-expense").textContent = "Guardar cambios";
+    $("#cancel-edit").hidden = false;
+    feedback("#expense-feedback");
+    state.dirty = true;
+    updateFutureHint();
+    $("#expense-amount").focus();
+  }
+  $("#expense-form").addEventListener("input", () => {
+    state.dirty = true;
+    updateFutureHint();
+  });
+  $("#expense-form").addEventListener("change", () => {
+    state.dirty = true;
+    updateFutureHint();
+  });
+  $("#expense-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (saving) return;
-    const id = $('#expense-id').value;
-    const saveButton = $('#save-expense');
-    clearInvalid();
-    feedback($('#expense-feedback'), '');
-    const expenseDate = parseDisplayDate($('#expense-date-text').value);
-    if (!expenseDate) return markInvalid($('#expense-date-text'), 'Escribe una fecha real, con el formato DD/MM/AAAA.');
-    if (!$('#expense-category').value) return markInvalid($('#expense-category'), 'Elige una categoría para el gasto.');
-    const euros = entryCurrency === 'EUR';
-    if (euros && !fx.active) {
-      return markInvalid($('#expense-amount'), 'No hay tasa de cambio. Escríbela en el conversor o elige COP.');
-    }
-    const pesos = enteredPesos();
-    if (!pesos) {
-      return markInvalid($('#expense-amount'), euros
-        ? 'Escribe el valor en euros, por ejemplo 12,50.'
-        : 'Escribe el valor en pesos: un número entero mayor que cero, sin puntos ni comas.');
-    }
-    const amountText = String(pesos);
-    const enteredEuros = euros ? parseNumber($('#expense-amount').value) : null;
-    const formData = {
-      date: expenseDate,
-      description: $('#expense-description').value,
-      category_id: Number($('#expense-category').value),
-      amount: amountText,
-    };
-    saving = true;
-    saveButton.disabled = true;
-    setSaveLabel('Guardando…');
+    if (state.busy) return;
+    const id = state.snapshot.budget.id;
+    const expenseId = $("#expense-id").value;
+    state.busy = true;
+    $("#save-expense").disabled = true;
+    feedback("#expense-feedback", "Guardando…");
+    let saved = false;
     try {
-      let result;
-      if (id) result = await api(`/api/expenses/${id}`, { method: 'PUT', body: JSON.stringify(formData) });
-      else result = await api('/api/expenses', { method: 'POST', body: JSON.stringify(formData) });
-      freshId = id ? Number(id) : result.id;
-      await loadAll();
+      await send(
+        `/budgets/${id}/expenses${expenseId ? `/${expenseId}` : ""}`,
+        expenseId ? "PUT" : "POST",
+        {
+          date: $("#expense-date").value,
+          amount: $("#expense-amount").value,
+          category_id: $("#expense-category").value,
+          description: $("#expense-description").value,
+        },
+      );
+      saved = true;
+      state.dirty = false;
       resetExpenseForm();
-      feedback($('#expense-feedback'), id ? 'Gasto actualizado.' : 'Gasto guardado.');
-      const base = id ? 'Gasto actualizado' : 'Gasto guardado';
-      toast(euros ? `${base}: ${nf2.format(enteredEuros)} EUR = ${money(pesos)}` : base);
-      saveButton.classList.add('saved');
-      setSaveLabel('¡Guardado!', '✓');
-      setTimeout(() => {
-        saveButton.classList.remove('saved');
-        if (!$('#expense-id').value) setSaveLabel('Guardar gasto', '＋');
-      }, 1400);
-      $('#expense-description').focus({ preventScroll: true });
+      await loadBudget(id);
+      feedback(
+        "#expense-feedback",
+        expenseId
+          ? "Cambios guardados."
+          : "Gasto guardado. Tu disponible está actualizado.",
+      );
     } catch (error) {
-      feedback($('#expense-feedback'), error.message, true);
-      setSaveLabel(id ? 'Guardar cambios' : 'Guardar gasto');
+      feedback(
+        "#expense-feedback",
+        saved
+          ? "El gasto se guardó, pero falta actualizar el saldo. Pulsa Reintentar arriba."
+          : error.message,
+        true,
+      );
+      if (saved) showError(error);
     } finally {
-      saving = false;
-      saveButton.disabled = false;
+      state.busy = false;
+      $("#save-expense").disabled = false;
+    }
+  });
+  $("#cancel-edit").addEventListener("click", async () => {
+    if (await canLeave()) resetExpenseForm();
+  });
+  $("#expense-list").addEventListener("click", async (event) => {
+    const edit = event.target.closest("[data-edit]");
+    const remove = event.target.closest("[data-delete]");
+    if (edit) return editExpense(Number(edit.dataset.edit));
+    if (!remove || state.busy) return;
+    const expense = state.snapshot.expenses.find(
+      (e) => e.id === Number(remove.dataset.delete),
+    );
+    if (
+      !(await ask(
+        "¿Eliminar este gasto?",
+        `${expense.description || expense.category} · ${money(expense.amount)}. El importe volverá al disponible de este presupuesto.`,
+        "Eliminar gasto",
+        true,
+      ))
+    )
+      return;
+    state.busy = true;
+    remove.disabled = true;
+    const id = state.snapshot.budget.id;
+    try {
+      await send(`/budgets/${id}/expenses/${expense.id}`, "DELETE");
+      if ($("#expense-id").value === String(expense.id)) resetExpenseForm();
+      await loadBudget(id);
+      toast("Gasto eliminado. Disponible actualizado.");
+    } catch (error) {
+      showError(error);
+    } finally {
+      state.busy = false;
+      remove.disabled = false;
+    }
+  });
+  ["#search", "#filter-date", "#sort"].forEach((selector) =>
+    $(selector).addEventListener(
+      selector === "#search" ? "input" : "change",
+      renderExpenses,
+    ),
+  );
+  $("#clear-filter").addEventListener("click", () => {
+    $("#search").value = "";
+    $("#filter-date").value = "";
+    renderExpenses();
+  });
+
+  function setView(view) {
+    state.view = view;
+    $("#activity-view").hidden = view !== "activity";
+    $("#summary-view").hidden = view !== "summary";
+    $$(".nav-link").forEach((button) => {
+      const chosen = button.dataset.view === view && !$("#workspace").hidden;
+      button.classList.toggle("selected", chosen);
+      button.setAttribute("aria-pressed", chosen);
+    });
+    if (view === "summary" && !$("#workspace").hidden)
+      requestAnimationFrame(drawDailyChart);
+  }
+  function renderSummary() {
+    const s = state.snapshot.summary;
+    $("#category-chart").innerHTML = s.categories.length
+      ? s.categories
+          .map(
+            (c) =>
+              `<div class="category-row"><div class="category-label"><span>${esc(c.name)}</span><b>${money(c.amount)}</b></div><div class="meter" aria-hidden="true"><i style="width:${(c.amount / s.total_spent) * 100}%"></i></div><small>${nf.format((c.amount / s.total_spent) * 100)}% de los gastos</small></div>`,
+          )
+          .join("")
+      : '<div class="empty-state">Aún no hay gastos por categoría.<br>Los verás después de tu primer registro.</div>';
+    $("#daily-empty").hidden = s.total_spent > 0;
+    $("#daily-chart-wrap").hidden = s.total_spent === 0;
+    $("#daily-data").innerHTML = s.daily
+      .map(
+        (d) =>
+          `<p><span>${dateText(d.date)}</span><span>${money(d.amount)}</span></p>`,
+      )
+      .join("");
+    $("#summary-note").textContent =
+      `Referencia original: ${money(s.original_daily)} por día. ${s.top_category ? `Mayor gasto: ${s.top_category}. ` : ""}${s.future_reserved ? `${money(s.future_reserved)} en pagos futuros ya están descontados del disponible. ` : ""}Los filtros de movimientos no cambian estos totales.`;
+  }
+  function drawDailyChart() {
+    if (!state.snapshot || state.snapshot.summary.total_spent === 0) return;
+    if (!window.Chart) {
+      $("#daily-chart-wrap").hidden = true;
+      $("#daily-empty").hidden = false;
+      $("#daily-empty").textContent =
+        "No se pudo cargar el gráfico. Puedes consultar sus datos abajo.";
+      return;
+    }
+    if (state.chart) state.chart.destroy();
+    const s = state.snapshot.summary;
+    state.chart = new Chart($("#daily-chart"), {
+      type: "bar",
+      data: {
+        labels: s.daily.map((d) => dateText(d.date)),
+        datasets: [
+          {
+            label: "Gastos registrados",
+            data: s.daily.map((d) => d.amount),
+            backgroundColor: "#527fa3",
+            borderRadius: 3,
+            maxBarThickness: 16,
+          },
+          {
+            type: "line",
+            label: "Referencia diaria original",
+            data: s.daily.map(() => s.original_daily),
+            borderColor: "#9a6a36",
+            borderDash: [5, 5],
+            borderWidth: 1.7,
+            pointRadius: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? false
+          : { duration: 200 },
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: {
+              boxWidth: 10,
+              padding: 18,
+              font: { family: "Segoe UI", size: 10 },
+              color: "#667789",
+            },
+          },
+          tooltip: {
+            callbacks: {
+              label: (item) => `${item.dataset.label}: ${money(item.raw)}`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              maxTicksLimit: 5,
+              maxRotation: 0,
+              font: { size: 9 },
+              color: "#667789",
+            },
+            border: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            border: { display: false },
+            grid: { color: "#edf1f5" },
+            ticks: {
+              maxTicksLimit: 5,
+              font: { size: 9 },
+              color: "#667789",
+              callback: (value) => money(value),
+            },
+          },
+        },
+      },
+    });
+  }
+  $$(".nav-link").forEach((button) =>
+    button.addEventListener("click", () => {
+      if (state.snapshot && !$("#workspace").hidden)
+        setView(button.dataset.view);
+      else toast("Elige un presupuesto para ver sus movimientos y resumen.");
+    }),
+  );
+  $("#choose-budget").addEventListener("click", openSelector);
+  $("#budget-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-budget]");
+    if (button) chooseBudget(Number(button.dataset.budget));
+  });
+  $("#show-previous").addEventListener("change", renderBudgets);
+
+  // Three steps: purpose, a reviewed pool and period, then explicit confirmation.
+  function twoMonthEnd(value) {
+    const start = new Date(`${value}T12:00:00Z`);
+    if (Number.isNaN(start.getTime())) return "";
+    const target = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 2, 1, 12),
+    );
+    const lastDay = new Date(
+      Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    target.setUTCDate(Math.min(start.getUTCDate(), lastDay));
+    target.setUTCDate(target.getUTCDate() - 1);
+    return target.toISOString().slice(0, 10);
+  }
+  function reasonOptions() {
+    $("#reason-options").innerHTML = Object.entries(reasons)
+      .map(
+        ([code, label]) =>
+          `<button type="button" class="reason-option${state.reason === code ? " selected" : ""}" aria-pressed="${state.reason === code}" data-reason="${code}">${icon(code)}<span>${label}</span></button>`,
+      )
+      .join("");
+    $("#custom-reason-wrap").hidden = state.reason !== "other";
+    $("#planned-category").innerHTML = (
+      state.reason === "travel" ? travelCategories : standardCategories
+    )
+      .map((name) => `<option>${name}</option>`)
+      .join("");
+  }
+  function wizardStep(step) {
+    state.wizardStep = step;
+    [1, 2, 3].forEach((n) => {
+      $(`#step-${n}`).hidden = n !== step;
+      $(`[data-step="${n}"]`).classList.toggle("current", n === step);
+    });
+    $("#wizard-back").hidden = step === 1;
+    $("#wizard-next").innerHTML =
+      step === 3
+        ? "Crear mi presupuesto"
+        : 'Continuar <span aria-hidden="true">→</span>';
+    feedback("#wizard-feedback");
+    if (step === 3) renderReview();
+  }
+  async function openWizard() {
+    if (!(await canLeave())) return;
+    $("#budget-form").reset();
+    state.reason = "job_search";
+    state.planned = [];
+    state.wizardDirty = false;
+    $("#new-title").value = "Mi plan de dos meses";
+    $("#new-start").value = dateIn(state.user?.timezone || "America/Bogota");
+    $("#new-end").value = twoMonthEnd($("#new-start").value);
+    $("#new-timezone").value = state.user?.timezone || "America/Bogota";
+    $("#planned-date").value = $("#new-start").value;
+    reasonOptions();
+    renderPlanned();
+    wizardStep(1);
+    dateHint();
+    $("#budget-dialog").showModal();
+  }
+  function dateHint() {
+    const start = $("#new-start").value,
+      end = $("#new-end").value;
+    $("#planned-date").min = start;
+    $("#planned-date").max = end;
+    $("#new-end").min = start;
+    const today = dateIn($("#new-timezone").value);
+    $("#new-date-hint").textContent =
+      end && end < start
+        ? "La fecha final debe ser posterior o igual al inicio."
+        : end && end < today
+          ? "Este período ya terminó. Se mostrará como anterior y no habrá recomendación diaria."
+          : start && start > today
+            ? `El plan aún no comienza. Hoy es ${dateText(today)} en esta zona horaria.`
+            : "La recomendación diaria se recalcula con la fecha actual de esta zona horaria.";
+  }
+  function wizardData() {
+    return {
+      reason_code: state.reason,
+      reason_label: $("#new-reason-label").value.trim(),
+      title: $("#new-title").value.trim(),
+      initial_amount: $("#new-amount").value.trim(),
+      currency: "COP",
+      start_date: $("#new-start").value,
+      end_date: $("#new-end").value,
+      timezone: $("#new-timezone").value,
+      planned_expenses: state.planned,
+    };
+  }
+  function validateMoney(value) {
+    return /^[0-9]{1,12}$/.test(value) && Number(value) > 0;
+  }
+  function validPeriod(start, end) {
+    return (
+      /^\d{4}-\d{2}-\d{2}$/.test(start) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(end) &&
+      end >= start &&
+      (new Date(end) - new Date(start)) / 86400000 <= 365
+    );
+  }
+  function validateStep() {
+    const d = wizardData();
+    if (
+      state.wizardStep === 1 &&
+      d.reason_code === "other" &&
+      (d.reason_label.length < 3 || d.reason_label.length > 50)
+    )
+      return "Escribe un motivo de 3 a 50 caracteres.";
+    if (state.wizardStep === 2) {
+      if (!validateMoney(d.initial_amount))
+        return "Escribe los ahorros en pesos enteros entre 1 y 999.999.999.999, sin puntos ni decimales.";
+      if (!validPeriod(d.start_date, d.end_date))
+        return "Revisa las fechas. El período debe durar entre 1 y 366 días.";
+      if (
+        state.planned.some((p) => p.date < d.start_date || p.date > d.end_date)
+      )
+        return "Hay pagos previstos fuera del período. Ajusta sus fechas o elimínalos de la lista.";
+      if (
+        $("#planned-amount").value.trim() ||
+        $("#planned-description").value.trim()
+      )
+        return "Pulsa «Añadir pago» para guardar el pago que escribiste, o limpia sus campos antes de continuar.";
+    }
+    return "";
+  }
+  function renderPlanned() {
+    $("#planned-list").innerHTML = state.planned
+      .map(
+        (p, i) =>
+          `<div class="planned-row"><span>${esc(p.description || p.category)}<small>${dateText(p.date)} · ${esc(p.category)}</small></span><b>${money(p.amount)}</b><button class="icon-button" type="button" data-remove-planned="${i}" aria-label="Quitar pago previsto">×</button></div>`,
+      )
+      .join("");
+  }
+  function renderReview() {
+    const d = wizardData();
+    const reserved = state.planned.reduce(
+      (sum, p) => sum + Number(p.amount),
+      0,
+    );
+    $("#budget-review").innerHTML =
+      `<h3>${esc(d.title || reasons[d.reason_code])}</h3><dl><div><dt>Propósito</dt><dd>${esc(d.reason_code === "other" ? d.reason_label : reasons[d.reason_code])}</dd></div><div><dt>Ahorros iniciales</dt><dd>${money(d.initial_amount)}</dd></div><div><dt>Período</dt><dd>${dateText(d.start_date)}<br>${dateText(d.end_date)}</dd></div><div><dt>Zona horaria</dt><dd>${esc(d.timezone)}</dd></div><div><dt>Moneda</dt><dd>Pesos colombianos · COP</dd></div><div><dt>${state.planned.length} pagos reservados</dt><dd>−${money(reserved)}</dd></div><div class="review-balance"><dt>Disponible inicial</dt><dd>${money(Number(d.initial_amount) - reserved)}</dd></div></dl>${reserved > Number(d.initial_amount) ? '<p class="form-feedback error">Los pagos superan tus ahorros. El saldo negativo quedará visible; puedes volver y ajustar el plan.</p>' : ""}`;
+  }
+  $$(".create-open").forEach((b) => b.addEventListener("click", openWizard));
+  $("#reason-options").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-reason]");
+    if (!button) return;
+    const reason = button.dataset.reason;
+    if (
+      state.planned.length &&
+      (reason === "travel") !== (state.reason === "travel")
+    ) {
+      if (
+        !(await ask(
+          "¿Cambiar las categorías del plan?",
+          "Los pagos previstos se quitarán de esta creación porque viaje usa otras categorías.",
+          "Cambiar propósito",
+        ))
+      )
+        return;
+      state.planned = [];
+      renderPlanned();
+    }
+    state.reason = reason;
+    state.wizardDirty = true;
+    reasonOptions();
+    if (
+      reason !== "job_search" &&
+      $("#new-title").value === "Mi plan de dos meses"
+    )
+      $("#new-title").value = reasons[reason];
+  });
+  $("#budget-form").addEventListener("input", () => {
+    state.wizardDirty = true;
+  });
+  $("#budget-form").addEventListener("change", () => {
+    state.wizardDirty = true;
+  });
+  ["#new-start", "#new-end", "#new-timezone"].forEach((selector) =>
+    $(selector).addEventListener("change", dateHint),
+  );
+  $("#suggest-two-months").addEventListener("click", () => {
+    $("#new-end").value = twoMonthEnd($("#new-start").value);
+    dateHint();
+    state.wizardDirty = true;
+  });
+  $("#wizard-back").addEventListener("click", () => {
+    if (!state.busy) wizardStep(state.wizardStep - 1);
+  });
+  $("#add-planned").addEventListener("click", () => {
+    const amount = $("#planned-amount").value.trim(),
+      date = $("#planned-date").value;
+    if (!validateMoney(amount))
+      return feedback(
+        "#wizard-feedback",
+        "Escribe un valor positivo en pesos enteros para el pago.",
+        true,
+      );
+    if (!date || date < $("#new-start").value || date > $("#new-end").value)
+      return feedback(
+        "#wizard-feedback",
+        "El pago debe tener una fecha dentro del período del plan.",
+        true,
+      );
+    state.planned.push({
+      amount,
+      date,
+      category: $("#planned-category").value,
+      description: $("#planned-description").value.trim(),
+    });
+    $("#planned-amount").value = "";
+    $("#planned-description").value = "";
+    state.wizardDirty = true;
+    renderPlanned();
+    feedback("#wizard-feedback");
+  });
+  $("#planned-list").addEventListener("click", (event) => {
+    const b = event.target.closest("[data-remove-planned]");
+    if (b) {
+      state.planned.splice(Number(b.dataset.removePlanned), 1);
+      renderPlanned();
+    }
+  });
+  $("#budget-form").noValidate = true;
+  $("#budget-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state.busy) return;
+    const validation = validateStep();
+    if (validation) return feedback("#wizard-feedback", validation, true);
+    if (state.wizardStep < 3) return wizardStep(state.wizardStep + 1);
+    state.busy = true;
+    $("#wizard-next").disabled = true;
+    $("#wizard-back").disabled = true;
+    feedback("#wizard-feedback", "Creando tu presupuesto…");
+    let created;
+    try {
+      created = await send("/budgets", "POST", wizardData());
+      state.wizardDirty = false;
+      $("#budget-dialog").close();
+      $("#search").value = "";
+      $("#filter-date").value = "";
+      state.view = "activity";
+      await loadBudget(created.id, true);
+      toast("Tu plan está listo. Un día a la vez.");
+    } catch (error) {
+      if (created) {
+        showError(error);
+        await openSelector();
+      } else feedback("#wizard-feedback", error.message, true);
+    } finally {
+      state.busy = false;
+      $("#wizard-next").disabled = false;
+      $("#wizard-back").disabled = false;
     }
   });
 
-  $('#expense-amount').addEventListener('input', () => { clearInvalid(); updateAmountHint(); });
-  $('#currency-switch').addEventListener('click', () => { setEntryCurrency(entryCurrency === 'COP' ? 'EUR' : 'COP'); $('#expense-amount').focus(); });
-  ['#expense-description', '#expense-category', '#expense-date-text'].forEach((selector) => $(selector).addEventListener('input', clearInvalid));
-  $('#cancel-edit').addEventListener('click', () => { resetExpenseForm(); feedback($('#expense-feedback'), ''); });
-  $('#expense-list').addEventListener('click', async (event) => {
-    const editButton = event.target.closest('[data-edit]');
-    const deleteButton = event.target.closest('[data-delete]');
-    if (editButton) {
-      const expense = expenses.find((item) => item.id === Number(editButton.dataset.edit));
-      if (!expense) return;
-      clearInvalid();
-      $('#expense-id').value = expense.id;
-      setExpenseDate(expense.date);
-      $('#expense-description').value = expense.description;
-      $('#expense-category').value = expense.category_id;
-      setEntryCurrency('COP');
-      $('#expense-amount').value = expense.amount;
-      $('#entry-title').textContent = 'Editar gasto';
-      setSaveLabel('Guardar cambios', '✓');
-      $('#cancel-edit').classList.remove('hidden');
-      updateAmountHint();
-      feedback($('#expense-feedback'), '');
-      $('#expense-form').scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
-      $('#expense-amount').focus({ preventScroll: true });
+  $("#settings-open").addEventListener("click", () => {
+    if (!state.snapshot || state.busy) return;
+    const b = state.snapshot.budget;
+    $("#setting-title").value = b.title;
+    $("#setting-amount").value = b.initial_amount;
+    $("#setting-start").value = b.start_date;
+    $("#setting-end").value = b.end_date;
+    $("#setting-status").value = b.status;
+    $("#setting-reason-wrap").hidden = b.reason_code !== "other";
+    $("#setting-reason").value = b.reason_label;
+    feedback("#settings-feedback");
+    feedback("#category-feedback");
+    renderCategorySettings();
+    $("#settings-dialog").showModal();
+  });
+  $("#settings-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state.busy) return;
+    const id = state.snapshot.budget.id;
+    const button = $("#settings-form button[type=submit]");
+    state.busy = true;
+    button.disabled = true;
+    try {
+      const snapshot = await send(`/budgets/${id}`, "PUT", {
+        title: $("#setting-title").value,
+        initial_amount: $("#setting-amount").value,
+        start_date: $("#setting-start").value,
+        end_date: $("#setting-end").value,
+        status: $("#setting-status").value,
+        reason_label: $("#setting-reason").value,
+      });
+      state.snapshot = snapshot;
+      renderWorkspace();
+      $("#settings-dialog").close();
+      toast("Plan actualizado. Tus movimientos se conservan.");
+    } catch (error) {
+      feedback("#settings-feedback", error.message, true);
+    } finally {
+      state.busy = false;
+      button.disabled = false;
     }
-    if (deleteButton && confirm('¿Quieres borrar este gasto? Esta acción no se puede deshacer.')) {
+  });
+  function renderCategorySettings() {
+    const readonly = state.snapshot.budget.status !== "active";
+    $("#category-settings-list").innerHTML = state.snapshot.categories
+      .map(
+        (c) =>
+          `<div class="category-setting-row"><input data-category-id="${c.id}" aria-label="Nombre de la categoría ${esc(c.name)}" value="${esc(c.name)}" maxlength="40" ${readonly ? "disabled" : ""}><button type="button" class="button secondary small" data-rename="${c.id}" ${readonly ? "disabled" : ""}>Guardar</button></div>`,
+      )
+      .join("");
+    $("#category-form input").disabled = readonly;
+    $("#category-form button").disabled = readonly;
+  }
+  $("#category-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      await send(`/budgets/${state.snapshot.budget.id}/categories`, "POST", {
+        name: $("#category-name").value,
+      });
+      $("#category-name").value = "";
+      await loadBudget(state.snapshot.budget.id);
+      renderCategorySettings();
+      feedback("#category-feedback", "Categoría añadida.");
+    } catch (error) {
+      feedback("#category-feedback", error.message, true);
+    } finally {
+      state.busy = false;
+    }
+  });
+  $("#category-settings-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-rename]");
+    if (!button || state.busy) return;
+    state.busy = true;
+    button.disabled = true;
+    try {
+      await send(
+        `/budgets/${state.snapshot.budget.id}/categories/${button.dataset.rename}`,
+        "PUT",
+        { name: $(`[data-category-id="${button.dataset.rename}"]`).value },
+      );
+      await loadBudget(state.snapshot.budget.id);
+      renderCategorySettings();
+      feedback("#category-feedback", "Categoría actualizada.");
+    } catch (error) {
+      feedback("#category-feedback", error.message, true);
+    } finally {
+      state.busy = false;
+      button.disabled = false;
+    }
+  });
+  async function closeDialog(dialog) {
+    if (state.busy) return;
+    if (
+      dialog.id === "budget-dialog" &&
+      state.wizardDirty &&
+      !(await ask(
+        "¿Salir de la creación?",
+        "El presupuesto todavía no se ha creado. Se perderá este borrador.",
+        "Salir sin crear",
+      ))
+    )
+      return;
+    dialog.close();
+  }
+  $$(".dialog-close").forEach((b) =>
+    b.addEventListener("click", () => closeDialog(b.closest("dialog"))),
+  );
+  [$("#budget-dialog"), $("#settings-dialog")].forEach((dialog) =>
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDialog(dialog);
+    }),
+  );
+  window.addEventListener("beforeunload", (event) => {
+    if (state.dirty || ($("#budget-dialog").open && state.wizardDirty)) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+  $("#retry").addEventListener("click", async () => {
+    try {
+      if (!$("#workspace").hidden && state.snapshot)
+        await loadBudget(state.snapshot.budget.id);
+      else await initialize();
+      $("#page-error").hidden = true;
+    } catch (error) {
+      showError(error);
+    }
+  });
+
+  // Recheck on return and across midnight; financial dates come from the server's timezone.
+  async function checkDates() {
+    if (document.hidden || state.busy) return;
+    if (!state.snapshot || $("#workspace").hidden) {
+      updateDateLabel(state.user?.timezone || "America/Bogota");
+      return;
+    }
+    const b = state.snapshot.budget;
+    if (dateIn(b.timezone) !== state.snapshot.summary.today) {
       try {
-        await api(`/api/expenses/${deleteButton.dataset.delete}`, { method: 'DELETE' });
-        if ($('#expense-id').value === deleteButton.dataset.delete) resetExpenseForm();
-        await loadAll();
-        toast('Gasto eliminado');
+        await loadBudget(b.id);
+        if (!state.dirty) resetExpenseForm();
       } catch (error) {
-        toast(error.message, true);
+        showError(error);
       }
     }
-  });
-
-  $('#expense-date-text').addEventListener('input', () => $('#expense-date-text').setCustomValidity(''));
-  $('#open-expense-date').addEventListener('click', () => openDatePicker('#expense-date-picker'));
-  $('#expense-date-picker').addEventListener('change', () => { if ($('#expense-date-picker').value) setExpenseDate($('#expense-date-picker').value); });
-  $('#expense-filter-text').addEventListener('input', renderExpenses);
-  $('#open-filter-date').addEventListener('click', () => openDatePicker('#expense-filter-picker'));
-  $('#expense-filter-picker').addEventListener('change', () => {
-    $('#expense-filter-text').value = displayDate($('#expense-filter-picker').value);
-    renderExpenses();
-  });
-  $('#clear-date-filter').addEventListener('click', () => {
-    $('#expense-filter-text').value = '';
-    $('#expense-filter-picker').value = '';
-    renderExpenses();
-  });
-  $('#sort-order').addEventListener('change', renderExpenses);
-  $('#history-details').addEventListener('toggle', () => {
-    const open = $('#history-details').open;
-    $('#history-toggle-label').textContent = open ? 'Ocultar' : 'Ver gastos';
-    if (open) setTimeout(() => $('#history-details').scrollIntoView({ block: 'end', behavior: reducedMotion ? 'auto' : 'smooth' }), 60);
-  });
-
-  /* ---------- Vistas ---------- */
-  function showView(name) {
-    const isSummary = name === 'summary';
-    currentView = name;
-    $('#expenses-view').classList.toggle('hidden', isSummary);
-    $('#summary-view').classList.toggle('hidden', !isSummary);
-    document.querySelectorAll('.nav-link').forEach((item) => {
-      const selected = item.dataset.view === name;
-      item.classList.toggle('selected', selected);
-      item.setAttribute('aria-pressed', String(selected));
-    });
-    if (isSummary) requestAnimationFrame(drawCharts);
   }
-  document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.view)));
-
-  document.querySelectorAll('.settings-open').forEach((button) => button.addEventListener('click', () => $('#settings-dialog').showModal()));
-  $('#settings-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    try {
-      settings = await api('/api/settings', {
-        method: 'PUT',
-        body: JSON.stringify({ initial_budget: $('#setting-budget').value, trip_start: $('#setting-start').value, trip_end: $('#setting-end').value }),
-      });
-      await loadAll();
-      feedback($('#settings-feedback'), 'Configuración guardada.');
-      toast('Configuración guardada');
-    } catch (error) {
-      feedback($('#settings-feedback'), error.message, true);
-    }
+  document.addEventListener("visibilitychange", checkDates);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload();
   });
-
-  /* ============================================================
-     Conversor EUR ⇄ COP — informativo. Vive solo en el navegador:
-     no toca la base de datos ni los cálculos del presupuesto.
-     ============================================================ */
-  const FX_KEY = 'fx-eurcop-v1';
-  const fx = { live: null, manual: null, active: null, direction: 'eur-cop', liveFailed: false };
-  const saved = store.get(FX_KEY) || {};
-  if (saved.live && saved.live.rate > 0 && saved.live.ts) fx.live = { ...saved.live, fromCache: true };
-  if (saved.manual && saved.manual.rate > 0 && saved.manual.ts) fx.manual = saved.manual;
-  if (saved.direction === 'cop-eur') fx.direction = 'cop-eur';
-
-  // Acepta "3638,91", "3.638,91", "3638.91", "1.250" (miles) y "50".
-  function parseNumber(text) {
-    let value = String(text).replace(/[\s$€]/g, '');
-    if (!value || !/^[0-9.,]+$/.test(value)) return NaN;
-    const commas = (value.match(/,/g) || []).length, dots = (value.match(/\./g) || []).length;
-    if (commas && dots) {
-      const decimalSeparator = value.lastIndexOf(',') > value.lastIndexOf('.') ? ',' : '.';
-      const thousandsSeparator = decimalSeparator === ',' ? '.' : ',';
-      value = value.split(thousandsSeparator).join('').replace(decimalSeparator, '.');
-    } else if (commas) {
-      if (commas > 1) return NaN;
-      value = value.replace(',', '.');
-    } else if (dots) {
-      const after = value.split('.').pop();
-      if (dots > 1 || after.length === 3) value = value.replace(/\./g, '');
-    }
-    const number = Number(value);
-    return Number.isFinite(number) ? number : NaN;
+  window.addEventListener("focus", checkDates);
+  setInterval(checkDates, 60000);
+  async function initialize() {
+    state.user = await api("/me");
+    updateDateLabel(state.user.timezone);
+    await refreshBudgets();
   }
-
-  const fxStamp = (iso) => new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
-    timeZone: settings.timezone || 'America/Bogota',
-  }).format(new Date(iso));
-
-  function setBadge(text, kind) {
-    const badge = $('#fx-badge');
-    badge.textContent = text;
-    badge.className = `fx-badge ${kind}`;
-  }
-
-  function refreshFx() {
-    fx.active = fx.manual ? { rate: fx.manual.rate, kind: 'manual' } : fx.live ? { rate: fx.live.rate, kind: fx.live.fromCache ? 'cached' : 'live' } : null;
-    const meta = $('#fx-meta');
-    meta.classList.remove('warn');
-    $('#fx-live').hidden = !(fx.manual && fx.live);
-    if (document.activeElement !== $('#fx-rate')) $('#fx-rate').value = fx.active ? nf2.format(fx.active.rate) : '';
-    $('#fx-rate').setAttribute('placeholder', 'Ej. 3.600');
-    if (!fx.active) {
-      setBadge('Sin tasa', 'none');
-      meta.textContent = 'No pudimos obtener la tasa. Escribe una tasa de cambio para poder convertir.';
-      meta.classList.add('warn');
-    } else if (fx.active.kind === 'manual') {
-      setBadge('Tasa manual', 'manual');
-      meta.textContent = `Tasa escrita por ti el ${fxStamp(fx.manual.ts).replace(/\.$/, '')}.${fx.live ? ` En vivo: 1 EUR ≈ ${nf2.format(fx.live.rate)} COP.` : ''}`;
-    } else if (fx.active.kind === 'cached') {
-      setBadge('Guardada · puede estar desactualizada', 'stale');
-      meta.textContent = `No hay conexión con la fuente. Última tasa guardada: ${fxStamp(fx.live.ts).replace(/\.$/, '')} (${fx.live.source}).`;
-      meta.classList.add('warn');
-    } else {
-      setBadge('En vivo', 'live');
-      meta.textContent = `Fuente: ${fx.live.source} · actualizada ${fxStamp(fx.live.ts).replace(/\.$/, '')}.`;
-    }
-    renderConverter();
-    renderRemainingEur();
-    updateAmountHint();
-  }
-
-  function renderConverter() {
-    const eurToCop = fx.direction === 'eur-cop';
-    $('#fx-in-code').textContent = eurToCop ? 'EUR' : 'COP';
-    $('#fx-out-code').textContent = eurToCop ? 'COP' : 'EUR';
-    $('#fx-in-label').textContent = eurToCop ? 'Cantidad en euros' : 'Cantidad en pesos colombianos';
-    const amount = parseNumber($('#fx-amount').value);
-    const out = $('#fx-result');
-    if (!fx.active || !Number.isFinite(amount) || amount < 0 || amount > 1e12) { out.textContent = '—'; out.dataset.value = ''; return; }
-    const result = eurToCop ? amount * fx.active.rate : amount / fx.active.rate;
-    out.dataset.value = String(result);
-    out.textContent = eurToCop ? nf0.format(Math.round(result)) : nf2.format(result);
-  }
-
-  function renderRemainingEur() {
-    const element = $('#remaining-eur');
-    if (!fx.active || shownRemaining === null) { element.hidden = true; return; }
-    element.hidden = false;
-    element.textContent = `≈ ${nf0.format(Math.round(shownRemaining / fx.active.rate))} EUR`;
-  }
-
-  async function fetchLiveRate() {
-    try {
-      const data = await api('/api/fx');
-      if (!(data.rate > 0) || !data.updated) throw new Error('Tasa inválida');
-      fx.live = { rate: data.rate, ts: data.updated, source: data.source };
-      store.set(FX_KEY, { ...(store.get(FX_KEY) || {}), live: fx.live });
-    } catch (_) {
-      fx.liveFailed = true;
-    }
-    refreshFx();
-  }
-
-  $('#fx-amount').addEventListener('input', renderConverter);
-  $('#fx-amount').addEventListener('focus', (event) => event.target.select());
-  $('#fx-swap').addEventListener('click', () => {
-    const previous = Number($('#fx-result').dataset.value);
-    fx.direction = fx.direction === 'eur-cop' ? 'cop-eur' : 'eur-cop';
-    store.set(FX_KEY, { ...(store.get(FX_KEY) || {}), direction: fx.direction });
-    if (Number.isFinite(previous) && previous > 0) {
-      $('#fx-amount').value = fx.direction === 'cop-eur' ? String(Math.round(previous)) : String(Math.round(previous * 100) / 100).replace('.', ',');
-    }
-    const button = $('#fx-swap');
-    button.classList.toggle('turn');
-    renderConverter();
-  });
-  $('#fx-rate').addEventListener('input', () => {
-    const rate = parseNumber($('#fx-rate').value);
-    const valid = Number.isFinite(rate) && rate >= 1 && rate <= 1e6;
-    $('#fx-rate').setAttribute('aria-invalid', valid ? 'false' : 'true');
-    if (!valid) { $('#fx-meta').textContent = 'Escribe una tasa válida: cuántos pesos vale 1 euro.'; $('#fx-meta').classList.add('warn'); return; }
-    fx.manual = { rate, ts: new Date().toISOString() };
-    store.set(FX_KEY, { ...(store.get(FX_KEY) || {}), manual: fx.manual });
-    refreshFx();
-  });
-  $('#fx-rate').addEventListener('blur', refreshFx);
-  $('#fx-live').addEventListener('click', () => {
-    fx.manual = null;
-    const current = store.get(FX_KEY) || {};
-    delete current.manual;
-    store.set(FX_KEY, current);
-    refreshFx();
-    toast('Usando la tasa en vivo');
-  });
-
-  loadAll().then(() => {
-    resetExpenseForm(); fetchLiveRate();
-    // En pantallas amplias y altas sobra espacio: el historial arranca abierto.
-    if (innerWidth >= 1280 && innerHeight >= 800) $('#history-details').open = true;
-  }).catch((error) => toast(error.message, true));
+  initialize().catch(showError);
 })();

@@ -8,3 +8,5 @@ __pycache__
 tests
 Presupuesto_de_viaje.xlsm
 .inspect_xlsm.py
+.codex-browser/
+.codex-*

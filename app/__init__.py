@@ -1,7 +1,12 @@
 import os
+import re
+import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+import click
+from flask import Flask, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .database import connection, initialize
@@ -40,7 +45,9 @@ def create_app(test_config=None):
     def protect_all_but_login_and_health():
         if request.endpoint in {"login", "health", "static"} or request.endpoint is None:
             return None
-        if not session.get("authenticated"):
+        with connection(app.config["DATABASE"]) as db:
+            g.user = db.execute("SELECT id,username,display_name,timezone FROM users WHERE id=?", (session.get("user_id"),)).fetchone()
+        if not g.user:
             if request.path.startswith("/api/"):
                 return jsonify(error="Debes iniciar sesión."), 401
             return redirect(url_for("login"))
@@ -61,6 +68,8 @@ def create_app(test_config=None):
 
     @app.after_request
     def security_headers(response):
+        if request.endpoint != "static":
+            response.headers.setdefault("Cache-Control", "no-store")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("X-Frame-Options", "DENY")
@@ -69,7 +78,7 @@ def create_app(test_config=None):
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        if session.get("authenticated"):
+        if session.get("user_id"):
             return redirect(url_for("index"))
         if request.method == "GET":
             return render_template("login.html", csrf_token=session.setdefault("login_csrf", os.urandom(24).hex()))
@@ -77,12 +86,12 @@ def create_app(test_config=None):
         if not csrf or csrf != session.get("login_csrf"):
             return render_template("login.html", error="La página venció. Vuelve a intentarlo.", csrf_token=session.setdefault("login_csrf", os.urandom(24).hex())), 400
         from .auth import verify_login
-        allowed, message = verify_login(app.config["DATABASE"], request.remote_addr or "unknown", request.form.get("password", ""))
-        if not allowed:
+        user_id, message = verify_login(app.config["DATABASE"], request.remote_addr or "unknown", request.form.get("username", "admin"), request.form.get("password", ""))
+        if not user_id:
             return render_template("login.html", error=message, csrf_token=session["login_csrf"]), 401
         session.clear()
         session.permanent = True
-        session["authenticated"] = True
+        session["user_id"] = user_id
         session["csrf_token"] = os.urandom(32).hex()
         return redirect(url_for("index"))
 
@@ -93,8 +102,35 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
-        if not session.get("authenticated"):
-            return redirect(url_for("login"))
-        return render_template("index.html", csrf_token=session["csrf_token"])
+        return render_template("index.html", csrf_token=session["csrf_token"], user=g.user)
+
+    @app.cli.command("create-user")
+    @click.option("--username", prompt=True)
+    @click.option("--name", prompt="Nombre para mostrar")
+    @click.password_option(confirmation_prompt=True)
+    def create_user(username, name, password):
+        """Create a private account; public registration is intentionally disabled."""
+        username, name = username.strip().lower(), name.strip()
+        if not re.fullmatch(r"[a-z0-9@._+-]{3,100}", username) or not 1 <= len(name) <= 60 or len(password) < 12:
+            raise click.ClickException("Usuario: 3–100 caracteres; nombre: 1–60; contraseña: mínimo 12.")
+        try:
+            with connection(app.config["DATABASE"]) as db:
+                db.execute("INSERT INTO users(username,display_name,password_hash,created_at) VALUES(?,?,?,?)", (username, name, generate_password_hash(password), datetime.now(timezone.utc).isoformat()))
+        except sqlite3.IntegrityError:
+            raise click.ClickException("Ese usuario ya existe.") from None
+        click.echo("Cuenta creada. Sus presupuestos serán privados.")
+
+    @app.cli.command("reset-password")
+    @click.option("--username", prompt=True)
+    @click.password_option(confirmation_prompt=True)
+    def reset_password(username, password):
+        """Reset an account credential through trusted server access."""
+        if len(password) < 12:
+            raise click.ClickException("La contraseña debe tener al menos 12 caracteres.")
+        with connection(app.config["DATABASE"]) as db:
+            result = db.execute("UPDATE users SET password_hash=? WHERE username=? COLLATE NOCASE", (generate_password_hash(password), username.strip()))
+            if not result.rowcount:
+                raise click.ClickException("No encontramos esa cuenta.")
+        click.echo("Contraseña actualizada.")
 
     return app

@@ -1,25 +1,78 @@
 <!doctype html>
 <html lang="es-CO">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light"><meta name="theme-color" content="#f8f7ff"><title>Iniciar sesión · Mi viaje</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script defer src="{{ url_for('static', filename='js/avatar.js') }}"></script>
-</head>
-<body class="login-page">
-  <main class="login-card">
-    <div class="login-identity"><span class="login-avatar"><span class="avatar-fallback" aria-hidden="true">M</span><img src="{{ url_for('static', filename='img/mariSprite.png') }}" alt="Avatar de María"></span><span class="brand-name">Mi viaje</span></div>
-    <p class="eyebrow">TU VIAJE, BAJO CONTROL</p>
-    <h1>Bienvenido</h1>
-    <p class="muted">Inicia sesión para consultar y registrar tus gastos.</p>
-    {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" action="{{ url_for('login') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label for="password">Contraseña</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-      <button class="button primary full" type="submit">Iniciar sesión</button>
-    </form>
-    <p class="login-foot">Acceso privado · Tus gastos están protegidos</p>
-  </main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#183e64" />
+    <title>Ingresar · Margen</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body class="login-page">
+    <main class="login-layout">
+      <section class="login-story">
+        <a href="/" class="brand"
+          ><span class="brand-mark" aria-hidden="true"
+            ><i></i><i></i><i></i></span
+          ><span>margen<span class="brand-dot">.</span></span></a
+        >
+        <div>
+          <p class="eyebrow">TU DINERO, CON UN PLAN</p>
+          <h1>Un poco de orden.<br />Más tranquilidad.</h1>
+          <p>
+            Un espacio para cuidar tus ahorros,<br />organizar tus gastos y dar
+            el siguiente paso.
+          </p>
+        </div>
+        <span class="login-story-foot"
+          >Un día a la vez. Un gasto a la vez.</span
+        >
+      </section>
+      <section class="login-form-panel">
+        <div class="login-card">
+          <p class="eyebrow">TU ESPACIO PERSONAL</p>
+          <h2>Qué bueno verte.</h2>
+          <p class="muted">Ingresa para continuar con tus presupuestos.</p>
+          {% if error %}
+          <div class="notice error" role="alert">{{ error }}</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('login') }}">
+            <input
+              type="hidden"
+              name="csrf_token"
+              value="{{ csrf_token }}"
+            /><label for="username">Usuario</label
+            ><input
+              id="username"
+              name="username"
+              autocomplete="username"
+              maxlength="100"
+              value="{{ request.form.get('username', '') }}"
+              placeholder="Tu usuario"
+              required
+              autofocus
+            /><label for="password">Contraseña</label
+            ><input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            /><button class="button primary full" type="submit">
+              Ingresar <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <p class="login-foot">
+            Acceso privado · Cada cuenta tiene sus propios presupuestos.
+          </p>
+          <p class="field-hint">
+            Si necesitas una cuenta o recuperar tu acceso, contacta al
+            administrador.
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
 </html>
